@@ -184,7 +184,7 @@ function savingsHints(
 
   const month = asOf.slice(0, 7);
   const summary = summarizeMonth(month, transactions, categories);
-  const leisure = Math.abs(Math.min(0, summary.byCategory.leisure ?? 0));
+  const leisure = Math.abs(Math.min(0, summary.byCategory.recreation ?? 0));
   const shopping = Math.abs(Math.min(0, summary.byCategory.shopping ?? 0));
   if (shopping > 250) {
     hints.push({

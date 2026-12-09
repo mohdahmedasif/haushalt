@@ -31,9 +31,9 @@ export const SEED_RULES: CategoryRule[] = [
   rule("r-fee-entgelt", 10, "bank_fee", "bookingText", "ENTGELTABSCHLUSS"),
   rule("r-ignore-abschluss", 5, "ignore", "bookingText", "ABSCHLUSS", "Statement close", "equals"),
 
-  rule("r-radio", 10, "radio", "counterparty", "Rundfunk"),
-  rule("r-radio2", 11, "radio", "counterparty", "ARD ZDF"),
-  rule("r-radio3", 12, "radio", "purpose", "Rundfunkbeitrag"),
+  rule("r-radio", 10, "taxation", "counterparty", "Rundfunk"),
+  rule("r-radio2", 11, "taxation", "counterparty", "ARD ZDF"),
+  rule("r-radio3", 12, "taxation", "purpose", "Rundfunkbeitrag"),
 
   rule("r-tax-finanzamt", 10, "tax_return", "counterparty", "Finanzamt"),
   rule("r-tax-finanzkasse", 10, "tax_return", "counterparty", "Finanzkasse"),

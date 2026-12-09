@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+
+const dataDir = mkdtempSync(join(tmpdir(), "haushalt-merge-"));
+process.env.HAUSHALT_DATA_DIR = dataDir;
+type Db = typeof import("../server/db.ts");
+let store: Db;
+
+before(async () => {
+  store = await import("../server/db.ts");
+});
+
+after(() => {
+  store.deleteLedger("merge-test");
+  store.deleteLedger("fresh");
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+function seedOldCategories() {
+  const insert = store.db.prepare(
+    `INSERT INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report, category_group)
+     VALUES (?, ?, 'expense', ?, '#000000', 1, 0, 1, '')`,
+  );
+  insert.run("heating", "Heating Bill", 40);
+  insert.run("radio", "Radio Tax", 20);
+  insert.run("government", "Government Fee", 0);
+  store.db.prepare("UPDATE categories SET budget = 60, name = 'Electricity Bill' WHERE id = 'electricity'").run();
+  store.db.prepare("UPDATE categories SET name = 'My phone' WHERE id = 'mobile'").run();
+}
+
+function addTx(id: string, amount: number, categoryId: string | null, splits: unknown[] = []) {
+  store.db
+    .prepare(
+      `INSERT INTO transactions (id, fingerprint, booking_date, value_date, month, amount, category_id, splits, counterparty, purpose, created_at)
+       VALUES (?, ?, '2026-03-02', '2026-03-02', '2026-03', ?, ?, ?, 'Example Energy', '', '2026-03-02')`,
+    )
+    .run(id, `fp-${id}`, amount, categoryId, JSON.stringify(splits));
+}
+
+test("merging moves bookings, split parts, rules and budgets, then never runs again", () => {
+  store.withProfile("merge-test", () => {
+    seedOldCategories();
+    addTx("whole", -30, "heating");
+    addTx("both", -100, null, [
+      { id: "a", categoryId: "electricity", amount: 70 },
+      { id: "b", categoryId: "heating", amount: 30 },
+    ]);
+    addTx("three", -100, null, [
+      { id: "a", categoryId: "groceries", amount: 20 },
+      { id: "b", categoryId: "heating", amount: 30 },
+      { id: "c", categoryId: "electricity", amount: 50 },
+    ]);
+    store.db
+      .prepare(`INSERT INTO rules (id, priority, category_id, field, match, value, note, learned) VALUES ('r-x', 10, 'radio', 'counterparty', 'contains', 'Example Radio', '', 0)`)
+      .run();
+
+    store.ensureSeedCategories();
+
+    const cats = store.listCategories();
+    const ids = new Set(cats.map((c) => c.id));
+    assert.ok(!ids.has("heating") && !ids.has("radio") && !ids.has("government"));
+    const electricity = cats.find((c) => c.id === "electricity")!;
+    assert.equal(electricity.name, "Utilities");
+    assert.equal(electricity.budget, 100);
+    assert.equal(cats.find((c) => c.id === "mobile")!.name, "My phone", "a name the user chose is kept");
+    assert.equal(cats.find((c) => c.id === "taxation")!.name, "Taxes & Government");
+
+    assert.equal(store.getTransaction("whole")!.categoryId, "electricity");
+    const both = store.getTransaction("both")!;
+    assert.deepEqual([both.categoryId, both.splits], ["electricity", []]);
+    const three = store.getTransaction("three")!;
+    assert.deepEqual(
+      three.splits.map((line) => [line.categoryId, line.amount]),
+      [
+        ["groceries", 20],
+        ["electricity", 80],
+      ],
+    );
+    assert.equal(store.listRules().find((r) => r.id === "r-x")!.categoryId, "taxation");
+
+    const backups = readdirSync(join(dataDir, "backups"));
+    assert.equal(backups.length, 1);
+    assert.match(backups[0], /^merge-test-before-category-merge-/);
+
+    store.ensureSeedCategories();
+    assert.equal(readdirSync(join(dataDir, "backups")).length, 1, "a second run finds nothing to merge");
+    assert.equal(store.listCategories().find((c) => c.id === "electricity")!.budget, 100);
+  });
+});
+
+test("a new ledger starts with the merged set and needs no backup", () => {
+  store.withProfile("fresh", () => {
+    const ids = store.listCategories().map((c) => c.id);
+    assert.ok(!ids.includes("heating") && ids.includes("electricity"));
+    assert.ok(store.listRules().every((r) => r.categoryId !== "radio"));
+  });
+  const backups = join(dataDir, "backups");
+  const names = readdirSync(dataDir).includes("backups") ? readdirSync(backups) : [];
+  assert.ok(names.every((name) => !name.startsWith("fresh-")));
+});

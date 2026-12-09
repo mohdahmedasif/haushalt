@@ -12,11 +12,10 @@ export interface Suggestion {
   reason: string;
 }
 
-export const SPREAD_HINTS: { categoryId: string; months: number }[] = [
-  { categoryId: "insurance", months: 12 },
-  { categoryId: "radio", months: 3 },
-  { categoryId: "education", months: 12 },
-];
+export const SPREAD_HINTS: { categoryId: string; months: number }[] = [{ categoryId: "education", months: 12 }];
+
+/** The broadcasting fee is billed per quarter. */
+const RADIO_FEE = /rundfunk|ard zdf|ard, zdf|beitragsservice/;
 
 export function spreadMonthsForCategory(
   categoryId: string,
@@ -33,6 +32,9 @@ export function spreadMonthsForCategory(
     if (Math.abs(amount) >= 100) return 12;
     return 1;
   }
+  if (categoryId === "taxation") return RADIO_FEE.test(hay) ? 3 : 1;
+  // Yearly premiums are spread; monthly health insurance is not.
+  if (categoryId === "insurance") return Math.abs(amount) >= 100 ? 12 : 1;
   return SPREAD_HINTS.find((s) => s.categoryId === categoryId)?.months ?? 1;
 }
 
@@ -182,10 +184,8 @@ export function suggestCategory(
     if (
       row.amount > 0 &&
       (rule.categoryId === "electricity" ||
-        rule.categoryId === "internet" ||
         rule.categoryId === "transport" ||
-        rule.categoryId === "mobile" ||
-        rule.categoryId === "heating")
+        rule.categoryId === "mobile")
     ) {
       return {
         categoryId: rule.categoryId,
@@ -303,9 +303,7 @@ function fieldValue(
 const INCOME_CATEGORIES = new Set([
   "salary",
   "tax_return",
-  "deposit_refund",
   "reimbursement",
-  "referral",
   "other_income",
   "loan_in",
 ]);

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { SEED_CATEGORIES, defaultGroup } from "../src/data/categories.ts";
+import { MERGED_CATEGORIES, RENAMED_CATEGORIES, SEED_CATEGORIES, defaultGroup } from "../src/data/categories.ts";
 import { SEED_PEOPLE } from "../src/data/people.ts";
 import { SEED_RULES } from "../src/data/rules.ts";
 import { accountFeeMonth, feeSpreadStart, matchPerson, spreadMonthsForCategory } from "../src/lib/categorize.ts";
@@ -22,6 +22,7 @@ import type {
   ImportBatch,
   ParsedRow,
   Person,
+  SplitLine,
   Transaction,
 } from "../src/types.ts";
 
@@ -41,6 +42,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Runtime store only — created and seeded by the API on first start. Do not check in. */
 export const dataDir = process.env.HAUSHALT_DATA_DIR || join(root, "data");
 const profilesDir = join(dataDir, "profiles");
+const backupsDir = join(dataDir, "backups");
 mkdirSync(profilesDir, { recursive: true });
 
 const scope = new AsyncLocalStorage<DatabaseSync>();
@@ -68,6 +70,7 @@ function ledgerFor(profileId: string): DatabaseSync {
   if (!ledger) {
     ledger = new DatabaseSync(ledgerFile(profileId));
     ledgers.set(profileId, ledger);
+    profileOf.set(ledger, profileId);
     scope.run(ledger, () => {
       initLedger();
       backfillGoldPieces();
@@ -103,6 +106,19 @@ export function deleteLedger(profileId: string): void {
 }
 
 let addedShowInReport = false;
+/** Which profile each open ledger belongs to, for naming migration backups. */
+const profileOf = new WeakMap<DatabaseSync, string>();
+
+/** Copy the ledger in scope to data/backups before a migration rewrites it. */
+function backupBeforeMigration(label: string): string {
+  mkdirSync(backupsDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const ledger = scope.getStore();
+  const owner = (ledger && profileOf.get(ledger)) || "ledger";
+  const file = join(backupsDir, `${owner}-before-${label}-${stamp}.sqlite`);
+  db.prepare("VACUUM INTO ?").run(file);
+  return file;
+}
 
 /** Create or upgrade the tables of the ledger in scope. */
 function initLedger(): void {
@@ -223,6 +239,44 @@ function initLedger(): void {
   ensureColumn("categories", "category_group", "TEXT NOT NULL DEFAULT ''");
 }
 
+/**
+ * Fold overlapping built-in categories into one (see MERGED_CATEGORIES). Bookings,
+ * split parts, cash entries and rules move across and budgets add up. Runs once per
+ * ledger: afterwards the old categories are gone and it does nothing.
+ */
+function migrateMergedCategories(): void {
+  const present = MERGED_CATEGORIES.filter(
+    ({ from, to }) =>
+      db.prepare("SELECT 1 AS ok FROM categories WHERE id = ?").get(from) &&
+      db.prepare("SELECT 1 AS ok FROM categories WHERE id = ?").get(to),
+  );
+  if (!present.length) return;
+  backupBeforeMigration("category-merge");
+  db.exec("BEGIN");
+  try {
+    for (const { from, to } of present) {
+      const source = db.prepare("SELECT budget, show_in_report FROM categories WHERE id = ?").get(from) as {
+        budget: number;
+        show_in_report: number;
+      };
+      reassignCategory(from, to);
+      db.prepare(
+        `UPDATE categories SET budget = ROUND(budget + ?, 2), show_in_report = MAX(show_in_report, ?) WHERE id = ?`,
+      ).run(Number(source.budget), Number(source.show_in_report), to);
+      db.prepare("DELETE FROM categories WHERE id = ?").run(from);
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+function renameBuiltInCategories(): void {
+  const rename = db.prepare("UPDATE categories SET name = ? WHERE id = ? AND name = ?");
+  for (const { id, from, to } of RENAMED_CATEGORIES) rename.run(to, id, from);
+}
+
 /** Investments and savings were expenses; they now have their own kind. Fill in missing groups. */
 function migrateCategoryKindsAndGroups(): void {
   db.exec(`UPDATE categories SET kind = 'savings' WHERE id IN ('investment', 'savings') AND kind = 'expense'`);
@@ -334,6 +388,8 @@ export function ensureSeedCategories(): void {
   migrateZakatToDonation();
   removeCashUnclassified();
   migrateCategoryKindsAndGroups();
+  migrateMergedCategories();
+  renameBuiltInCategories();
   if (addedShowInReport) backfillShowInReport();
 }
 
@@ -1107,18 +1163,39 @@ function reassignCategory(fromId: string, toId: string): void {
   const updateSplits = db.prepare("UPDATE transactions SET splits = ? WHERE id = ?");
   for (const row of splitRows) {
     try {
-      const splits = JSON.parse(String(row.splits || "[]")) as { categoryId?: string }[];
+      const splits = JSON.parse(String(row.splits || "[]")) as SplitLine[];
       if (!Array.isArray(splits)) continue;
-      const next = splits.map((line) =>
-        line?.categoryId === fromId ? { ...line, categoryId: toId } : line,
+      const next = mergeSplitParts(
+        splits.map((line) => (line?.categoryId === fromId ? { ...line, categoryId: toId } : line)),
       );
-      updateSplits.run(JSON.stringify(next), row.id);
+      if (next.length === 1) {
+        // Both parts landed in one category: it is no longer a split.
+        db.prepare("UPDATE transactions SET splits = '[]', category_id = ? WHERE id = ?").run(next[0].categoryId, row.id);
+      } else {
+        updateSplits.run(JSON.stringify(next), row.id);
+      }
     } catch {
       /* keep original */
     }
   }
   db.prepare("UPDATE cash_movements SET category_id = ? WHERE category_id = ?").run(toId, fromId);
   db.prepare("UPDATE rules SET category_id = ? WHERE category_id = ?").run(toId, fromId);
+}
+
+/** Parts in the same category become one part. Money Lent parts stay apart (one per person). */
+export function mergeSplitParts(lines: SplitLine[]): SplitLine[] {
+  const out: SplitLine[] = [];
+  for (const line of lines) {
+    const same =
+      line.categoryId !== "loan_out" ? out.find((other) => other.categoryId === line.categoryId) : undefined;
+    if (same) {
+      same.amount = Math.round((Math.abs(same.amount) + Math.abs(line.amount)) * 100) / 100;
+      if (line.note && !same.note) same.note = line.note;
+    } else {
+      out.push({ ...line });
+    }
+  }
+  return out;
 }
 
 export type ImportMatchKind = "fingerprint" | "endToEnd" | "settled" | "soft";
@@ -1323,5 +1400,8 @@ export function restoreBackup(input: unknown): Record<string, number> {
     db.exec("ROLLBACK");
     throw error;
   }
+  // An older backup may predate category groups, merges or loan links: upgrade it now.
+  ensureSeedCategories();
+  repairSpreads();
   return restored;
 }

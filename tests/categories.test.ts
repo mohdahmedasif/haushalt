@@ -72,7 +72,7 @@ test("pickers offer savings for both directions and hide dormant built-ins", () 
   assert.ok(outgoing.includes("investment") && !outgoing.includes("salary"));
   assert.ok(categoriesForAmount(cats, 10).some((c) => c.id === "savings"));
 
-  const base = cats.find((c) => c.id === "heating")!;
+  const base = cats.find((c) => c.id === "travel")!;
   const custom: Category = { ...base, id: "pets", lastUsed: null };
   assert.equal(isDormant({ ...base, lastUsed: null }, "2026-12"), true);
   assert.equal(isDormant({ ...base, lastUsed: "2026-10-01" }, "2026-12"), false);
