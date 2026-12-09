@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Alert, Button, DatePicker, Drawer, Form, Input, InputNumber, Segmented, Space, Typography } from "antd";
+import { Alert, Button, Checkbox, DatePicker, Drawer, Form, Input, InputNumber, Segmented, Select, Space, Typography } from "antd";
 import dayjs from "dayjs";
 import { formatEur } from "../lib/money";
 import { formatDay, formatMonth } from "../lib/dates";
@@ -11,7 +11,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { CategoryTag } from "../ui/CategoryTag";
 import { CategorySelect } from "../ui/CategorySelect";
 import { CashBookingForm, cashMovementEditable } from "../ui/CashBookingForm";
-import type { CashMovement, Category } from "../types";
+import type { CashMovement, Category, Person } from "../types";
 
 const LUMP_PRESETS = [400, 500, 800];
 
@@ -19,6 +19,7 @@ export function CashPage({
   balance,
   movements,
   categories,
+  people = [],
   onAdd,
   onPatch,
   onDelete,
@@ -26,12 +27,14 @@ export function CashPage({
   balance: number;
   movements: CashMovement[];
   categories: Category[];
+  people?: Person[];
   onAdd: (body: {
     type: "in" | "out" | "bank";
     amount: number;
     date: string;
     categoryId?: string;
     note?: string;
+    loanPersonId?: string;
   }) => Promise<void>;
   onPatch?: (id: string, body: { amount: number; date: string; categoryId: string; note: string }) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
@@ -46,6 +49,10 @@ export function CashPage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
+  /** Cash lent to someone (Spend) or paid back by them (Received). */
+  const [withPerson, setWithPerson] = useState(false);
+  const [personId, setPersonId] = useState<string | undefined>(undefined);
+  const lending = withPerson && type !== "bank";
   const editing = movements.find((m) => m.id === editId) ?? null;
 
   const fills = movements.filter((m) => m.type === "atm_in" || m.type === "cash_in" || m.type === "opening");
@@ -58,6 +65,10 @@ export function CashPage({
   const outTotal = outs.reduce((sum, m) => sum + m.amount, 0);
 
   async function submit() {
+    if (lending && !personId) {
+      setError(type === "out" ? "Pick who you lent the cash to." : "Pick who paid you back.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -65,8 +76,9 @@ export function CashPage({
         type,
         amount,
         date: date.format("YYYY-MM-DD"),
-        categoryId: type === "bank" ? undefined : categoryId,
+        categoryId: type === "bank" ? undefined : lending ? (type === "out" ? "loan_out" : "loan_in") : categoryId,
         note,
+        ...(lending && personId ? { loanPersonId: personId } : {}),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
@@ -229,7 +241,24 @@ export function CashPage({
             <Form.Item label="Amount">
               <InputNumber value={amount} onChange={(v) => setAmount(Number(v || 0))} min={0} addonAfter="€" style={{ width: "100%" }} />
             </Form.Item>
-            {type === "out" ? (
+            {lending ? (
+              <Form.Item label={type === "out" ? "Lent to" : "Paid back by"}>
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  value={personId}
+                  onChange={(id) => {
+                    setPersonId(id);
+                    const name = people.find((p) => p.id === id)?.name;
+                    if (name && (!note || note.startsWith("Cash"))) {
+                      setNote(type === "out" ? `Cash lent to ${name}` : `Cash paid back by ${name}`);
+                    }
+                  }}
+                  options={people.map((p) => ({ value: p.id, label: p.name }))}
+                  placeholder="Pick a person"
+                />
+              </Form.Item>
+            ) : type === "out" ? (
               <Form.Item label="Category">
                 <CategorySelect
                   value={categoryId}
@@ -271,6 +300,16 @@ export function CashPage({
               />
             </Form.Item>
           </div>
+          {type !== "bank" && people.length > 0 && (
+            <Checkbox checked={withPerson} onChange={(e) => setWithPerson(e.target.checked)} style={{ marginTop: 4 }}>
+              {type === "out" ? "I lent this cash to someone" : "Someone paid back cash I lent them"}
+            </Checkbox>
+          )}
+          {lending && type === "in" && (
+            <Typography.Paragraph type="secondary" style={{ margin: "6px 0 0" }}>
+              It pays off their open loans, oldest first. Anything left over shows in Needs attention.
+            </Typography.Paragraph>
+          )}
           {(type === "out" || type === "bank") && (
             <Space style={{ marginTop: 12 }} wrap>
               {type === "out"
@@ -290,7 +329,15 @@ export function CashPage({
           {error && <Alert type="error" message={error} style={{ marginTop: 12 }} />}
           <div className="compact-form-foot">
             <Button type="primary" htmlType="submit" loading={busy}>
-              {type === "in" ? "Save received cash" : type === "bank" ? "Save deposit" : "Save spend"}
+              {lending
+                ? type === "out"
+                  ? "Save cash lent"
+                  : "Save cash paid back"
+                : type === "in"
+                  ? "Save received cash"
+                  : type === "bank"
+                    ? "Save deposit"
+                    : "Save spend"}
             </Button>
           </div>
         </Form>

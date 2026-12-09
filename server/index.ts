@@ -16,9 +16,12 @@ import { answerFinanceQuestion } from "../src/lib/ask.ts";
 import { summarizeMonth } from "../src/lib/summary.ts";
 import { buildYearSheet } from "../src/lib/report.ts";
 import {
+  allLoanOrigins,
+  allocateRepayment,
   buildLending,
   cleanLinks,
   isLinkedTo,
+  loanOriginStatus,
   loanShare,
   normalizeReimburse,
   originKind,
@@ -772,14 +775,26 @@ app.post("/api/v1/cash/movements", (req, res) => {
   let transactionId: string | null = null;
   const movementAmount = Math.abs(amount);
   const txCategoryId = categoryId ?? (type === "cash_out" ? "miscellaneous" : "other_income");
+  // Cash lent to someone, or cash they paid back.
+  const personId = req.body?.loanPersonId ? String(req.body.loanPersonId) : null;
+  const cashPerson = personId ? listPeople().find((p) => p.id === personId) : undefined;
+  const lendsCash = type === "cash_out" && txCategoryId === "loan_out";
+  const repaysCash = type === "cash_in" && txCategoryId === "loan_in";
+  if ((lendsCash || repaysCash) && !cashPerson) {
+    res.status(400).json({ error: "Pick the person you lent the cash to, or who paid it back" });
+    return;
+  }
 
   if (type === "cash_out" || type === "cash_in") {
     const txId = crypto.randomUUID();
     transactionId = txId;
     const signed = type === "cash_out" ? -Math.abs(movementAmount) : Math.abs(movementAmount);
     const catName =
+      cashPerson?.name ||
       listCategories().find((c) => c.id === categoryId)?.name ||
       (type === "cash_out" ? "Cash spend" : "Cash in");
+    // Cash paid back goes to that person's open loans, oldest first.
+    const loanLinks = repaysCash && cashPerson ? openLoanLinks(cashPerson.id, movementAmount) : [];
     insertTransaction({
       id: txId,
       fingerprint: `cash:${txId}`,
@@ -804,10 +819,10 @@ app.post("/api/v1/cash/movements", (req, res) => {
       spreadStart: null,
       excluded: false,
       notes: note,
-      loanPersonId: req.body?.loanPersonId ?? null,
-      loanDirection: req.body?.loanDirection ?? null,
-      loanOriginId: req.body?.loanOriginId ?? null,
-      loanLinks: [],
+      loanPersonId: lendsCash || repaysCash ? personId : null,
+      loanDirection: lendsCash ? "lent" : repaysCash ? "repaid" : null,
+      loanOriginId: loanLinks[0]?.originId ?? null,
+      loanLinks,
       reimburseAmount: 0,
       importId: null,
       source: "cash",
@@ -1317,6 +1332,15 @@ function applyLoanSemantics(current: Transaction, patch: Partial<Transaction>): 
       if (reimburse > target.reimburseAmount + 0.004) updateTransaction(target.id, { reimburseAmount: reimburse });
     }
   }
+}
+
+function openLoanLinks(personId: string, amount: number) {
+  const ledger = listTransactions();
+  const open = allLoanOrigins(ledger)
+    .filter((origin) => originKind(origin) === "lent" && originPeople(origin).includes(personId))
+    .map((origin) => loanOriginStatus(origin, ledger))
+    .filter((status) => status.outstanding > 0.005);
+  return allocateRepayment(amount, open);
 }
 
 function retagPaybacks(originId: string, categoryId: string): void {

@@ -142,6 +142,7 @@ export function App() {
               balance={cashBalance}
               movements={cashMovements}
               categories={categories}
+              people={people}
               onAdd={async (body) => {
                 await api.addCash(body);
                 await reload();
