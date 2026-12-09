@@ -2037,3 +2037,23 @@ body,
   font-weight: 500;
   color: var(--muted);
 }
+
+.split-line .split-person {
+  min-width: 130px;
+}
+
+.mb-spread {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.mb-linked + .mb-linked {
+  margin-top: 10px;
+}
+
+.split-line {
+  flex-wrap: wrap;
+}

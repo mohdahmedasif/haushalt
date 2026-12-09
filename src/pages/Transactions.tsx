@@ -19,7 +19,9 @@ import {
   isWaitingToAttach,
   loanOriginStatus,
   originKind,
+  paybackLinks,
   splitLoanPatch,
+  unlinkedRest,
   type OriginKind,
 } from "../lib/lending";
 import { amountMatchesFilter, formatEur, tryParseAmount } from "../lib/money";
@@ -195,7 +197,7 @@ export function TransactionsPage({
         {mode === "lent"
           ? `Lent to people · ${rows.length} still to be paid back or to link · across every month`
           : mode === "reimburse"
-            ? `To be reimbursed · ${rows.length} still open or to link · across every month`
+            ? `Expected refunds · ${rows.length} still open or to link · across every month`
             : `${formatMonth(month)} · ${monthRows.length} booking${monthRows.length === 1 ? "" : "s"}${
               uncatCount ? ` · ${uncatCount} need a category` : " · all tagged"
             }`}
@@ -218,7 +220,7 @@ export function TransactionsPage({
               { label: uncatCount ? `Untagged (${uncatCount})` : "Untagged", value: "uncat" },
               { label: lentCount ? `Lent (${lentCount})` : "Lent", value: "lent" },
               {
-                label: reimburseCount ? `To be reimbursed (${reimburseCount})` : "To be reimbursed",
+                label: reimburseCount ? `Expected refunds (${reimburseCount})` : "Expected refunds",
                 value: "reimburse",
               },
               { label: "In", value: "in" },
@@ -289,11 +291,11 @@ export function TransactionsPage({
                   mode === "lent"
                     ? "Tag money you give a person as Money Lent. It stays here until what they pay back is linked."
                     : mode === "reimburse"
-                      ? "Turn on To be reimbursed on a booking (e.g. a team dinner your company pays back). It stays here until the reimbursement is linked."
+                      ? "Turn on Expected refund on a booking (e.g. a team dinner your company pays back). It stays here until the reimbursement is linked."
                       : mode === "uncat"
                       ? "Every booking this month already has a category. Switch to All to see them."
                       : jumpMonth
-                        ? `Your ledger has bookings in ${formatMonth(jumpMonth)}. Lent and To be reimbursed count across all months.`
+                        ? `Your ledger has bookings in ${formatMonth(jumpMonth)}. Lent and Expected refunds count across all months.`
                         : search || amountMin != null || amountMax != null
                           ? "Try a shorter search, or clear the amount and category filters."
                           : "Import a CSV, or pick another month."
@@ -478,23 +480,29 @@ function TxFlags({
         label: lent
           ? `Lent · ${formatEur(status.outstanding)} open${payments}`
           : n
-            ? `To be reimbursed · ${formatEur(status.repaid)} back${payments}`
-            : "To be reimbursed",
+            ? `Expected refund · ${formatEur(status.repaid)} back${payments}`
+            : "Expected refund",
         tone: "loan-open",
       });
     } else {
       flags.push({
-        label: lent ? `Paid back${payments}` : `Reimbursed · ${formatEur(status.repaid)}${payments}`,
+        label: lent ? `Paid back${payments}` : `Refunded · ${formatEur(status.repaid)}${payments}`,
         tone: "loan-ok",
       });
     }
-  } else if (tx.loanOriginId) {
-    const origin = ledger.find((row) => row.id === tx.loanOriginId);
-    flags.push({ label: origin && originKind(origin) === "lent" ? "Paid back" : "Reimbursed", tone: "loan-ok" });
+  } else if (paybackLinks(tx).length) {
+    const links = paybackLinks(tx);
+    const origin = ledger.find((row) => row.id === links[0].originId);
+    const rest = unlinkedRest(tx);
+    const label = origin && originKind(origin) === "lent" ? "Paid back" : "Refunded";
+    flags.push({
+      label: `${label}${links.length > 1 ? ` · ${links.length} bookings` : ""}${rest > 0.005 ? ` · ${formatEur(rest)} unlinked` : ""}`,
+      tone: rest > 0.005 ? "loan-wait" : "loan-ok",
+    });
   } else if (isWaitingToAttach(tx, ledger, people, "lent")) {
     flags.push({ label: "Paid back? Link it", tone: "loan-wait" });
   } else if (isWaitingToAttach(tx, ledger, people, "back")) {
-    flags.push({ label: "Reimbursed? Link it", tone: "loan-wait" });
+    flags.push({ label: "Refund? Link it", tone: "loan-wait" });
   }
   if (tx.splits.length) flags.push({ label: `Split · ${tx.splits.length}` });
   if (tx.spreadMonths > 1) flags.push({ label: `Spread ${tx.spreadMonths} mo` });
@@ -626,7 +634,7 @@ function BookingDetail({
             ) : null}
           </div>
 
-          <SplitEditor tx={tx} categories={categories} onPatch={onPatch} />
+          <SplitEditor tx={tx} categories={categories} people={people} onPatch={onPatch} />
         </section>
       ) : null}
 
@@ -694,12 +702,15 @@ function Meta({ label, value }: { label: string; value: string }) {
 function SplitEditor({
   tx,
   categories,
+  people,
   onPatch,
 }: {
   tx: Transaction;
   categories: Category[];
+  people: Person[];
   onPatch: (id: string, patch: Partial<Transaction>) => Promise<void>;
 }) {
+  const personOptions = people.map((p) => ({ value: p.id, label: p.name }));
   const total = Math.abs(tx.amount);
   const splitCats = categoriesForAmount(categories, tx.amount);
   const options = groupedOptions(splitCats);
@@ -721,14 +732,19 @@ function SplitEditor({
   const repeatableCount = cats.filter((id) => REPEATABLE_SPLIT_CATS.has(id)).length;
   const uniqueCats = new Set(cats.filter((id) => id && !REPEATABLE_SPLIT_CATS.has(id)));
   const allPositive = amounts.every((amount) => amount > 0);
+  const missingPerson =
+    people.length > 0 && lines.some((line) => line.categoryId === "loan_out" && !line.personId);
   const canSave =
+    !missingPerson &&
     lines.length >= 2 &&
     allPositive &&
     uniqueCats.size + repeatableCount === lines.length &&
     cats.every(Boolean) &&
     roundMoney(amounts.reduce((sum, n) => sum + n, 0)) === total;
 
-  const hint = !canSave
+  const hint = missingPerson && lines.every((line) => line.categoryId)
+    ? "Pick who you lent each Money Lent part to."
+    : !canSave
     ? splitHint({ lines, amounts, rest, total, uniqueCats: uniqueCats.size + repeatableCount })
     : `${lines.length} parts · ${formatEur(total)}`;
 
@@ -793,7 +809,12 @@ function SplitEditor({
             const cat = categories.find((c) => c.id === line.categoryId);
             return (
               <Flex key={line.id} justify="space-between" gap={8}>
-                <span>{cat?.name ?? line.categoryId}</span>
+                <span>
+                  {cat?.name ?? line.categoryId}
+                  {line.categoryId === "loan_out" && (line.personId || tx.loanPersonId)
+                    ? ` · ${people.find((p) => p.id === (line.personId || tx.loanPersonId))?.name ?? "someone"}`
+                    : ""}
+                </span>
                 <Money value={line.amount} absolute />
               </Flex>
             );
@@ -822,6 +843,17 @@ function SplitEditor({
               onChange={(categoryId) => updateLine(line.key, { categoryId })}
               placeholder={`Part ${index + 1}`}
             />
+            {line.categoryId === "loan_out" && people.length > 0 ? (
+              <Select
+                showSearch
+                optionFilterProp="label"
+                className="split-person"
+                value={line.personId || undefined}
+                options={personOptions}
+                onChange={(personId) => updateLine(line.key, { personId })}
+                placeholder="Lent to…"
+              />
+            ) : null}
             {isLast ? (
               <Input
                 readOnly
@@ -874,8 +906,9 @@ function SplitEditor({
                   id: crypto.randomUUID(),
                   categoryId: line.categoryId,
                   amount: amounts[index],
+                  ...(line.categoryId === "loan_out" ? { personId: line.personId ?? null } : {}),
                 })),
-                null,
+                tx.loanPersonId,
               ),
             )
           }
@@ -891,7 +924,7 @@ function formatAmountInput(value: number): string {
   return value.toFixed(2).replace(".", ",");
 }
 
-type SplitDraft = { key: string; categoryId: string; amountText: string };
+type SplitDraft = { key: string; categoryId: string; amountText: string; personId?: string | null };
 
 /** One line per item that comes back (refund, employer, someone else) — may repeat in a split. */
 const REPEATABLE_SPLIT_CATS = new Set(["loan_out"]);
@@ -901,6 +934,7 @@ function initialSplitDraft(tx: Transaction, splitCats: Category[]): SplitDraft[]
     return tx.splits.map((line, index) => ({
       key: line.id,
       categoryId: line.categoryId,
+      personId: line.categoryId === "loan_out" ? line.personId || tx.loanPersonId : null,
       amountText:
         index === tx.splits.length - 1 ? "" : String(line.amount).replace(".", ","),
     }));

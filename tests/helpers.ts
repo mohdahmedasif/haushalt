@@ -34,6 +34,7 @@ export function tx(over: Partial<Transaction> = {}): Transaction {
     loanDirection: null,
     reimburseAmount: 0,
     loanOriginId: null,
+    loanLinks: [],
     importId: null,
     source: "bank",
     createdAt: "2026-01-01T00:00:00.000Z",

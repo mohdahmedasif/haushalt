@@ -17,12 +17,16 @@ import { summarizeMonth } from "../src/lib/summary.ts";
 import { buildYearSheet } from "../src/lib/report.ts";
 import {
   buildLending,
+  cleanLinks,
+  isLinkedTo,
   loanShare,
   normalizeReimburse,
   originKind,
   PAYBACK_CATEGORIES,
   paybackCategory,
+  originPeople,
   reimburseAfterLink,
+  unlinkPatch,
 } from "../src/lib/lending.ts";
 import { goldPiecesError, goldTotals, normalizeGoldPieces, piecesSummary } from "../src/lib/gold.ts";
 import type { CashMovement, CategoryKind, GoldForm, GoldLot, GoldPiece, ImportPreviewRow, Transaction } from "../src/types.ts";
@@ -588,6 +592,7 @@ app.patch("/api/v1/transactions/:id", (req, res) => {
     "loanPersonId",
     "loanDirection",
     "loanOriginId",
+    "loanLinks",
     "month",
     "reimburseAmount",
   ] as const;
@@ -802,6 +807,7 @@ app.post("/api/v1/cash/movements", (req, res) => {
       loanPersonId: req.body?.loanPersonId ?? null,
       loanDirection: req.body?.loanDirection ?? null,
       loanOriginId: req.body?.loanOriginId ?? null,
+      loanLinks: [],
       reimburseAmount: 0,
       importId: null,
       source: "cash",
@@ -1183,6 +1189,7 @@ function commitImport(fileName: string, preview: ImportPreviewRow[], includeSoft
         loanPersonId: suggestion?.personId ?? null,
         loanDirection: suggestion?.loanDirection ?? null,
         loanOriginId: suggestion?.loanOriginId ?? null,
+        loanLinks: [],
         reimburseAmount: 0,
         importId,
         source: "bank",
@@ -1273,42 +1280,62 @@ function applyLoanSemantics(current: Transaction, patch: Partial<Transaction>): 
     return;
   }
 
+  if ("loanLinks" in patch) {
+    const raw = Array.isArray(patch.loanLinks) ? patch.loanLinks : [];
+    const valid = raw.filter((link) => {
+      const origin = link && typeof link.originId === "string" ? getTransaction(link.originId) : undefined;
+      return origin && origin.amount < 0 && origin.id !== current.id;
+    });
+    patch.loanLinks = cleanLinks(valid, current.amount);
+    patch.loanOriginId = patch.loanLinks[0]?.originId ?? null;
+    if (!patch.loanLinks.length) {
+      if (!("categoryId" in patch) && PAYBACK_CATEGORIES.has(current.categoryId ?? "")) patch.categoryId = null;
+      return;
+    }
+  } else if ("loanOriginId" in patch) {
+    patch.loanLinks = patch.loanOriginId ? [{ originId: patch.loanOriginId, amount: current.amount }] : [];
+  }
+
   if (patch.loanOriginId) {
     const origin = getTransaction(patch.loanOriginId);
     if (!origin || origin.amount >= 0) {
       patch.loanOriginId = null;
+      patch.loanLinks = [];
       return;
     }
     const lent = originKind(origin) === "lent";
-    if (!("loanPersonId" in patch)) patch.loanPersonId = lent ? origin.loanPersonId : null;
+    if (!("loanPersonId" in patch)) patch.loanPersonId = lent ? originPeople(origin)[0] ?? null : null;
     if (next.splits.length === 0 && (!("categoryId" in patch) || PAYBACK_CATEGORIES.has(patch.categoryId ?? ""))) {
       patch.categoryId = paybackCategory(origin);
     }
-    if (!lent) {
-      const reimburse = reimburseAfterLink(origin, current, listTransactions());
-      if (reimburse > origin.reimburseAmount + 0.004) updateTransaction(origin.id, { reimburseAmount: reimburse });
+    // An expected refund grows to match what actually came back.
+    const ledger = listTransactions();
+    for (const link of patch.loanLinks ?? []) {
+      const target = getTransaction(link.originId);
+      if (!target || originKind(target) === "lent") continue;
+      const reimburse = reimburseAfterLink(target, current, ledger, link.amount);
+      if (reimburse > target.reimburseAmount + 0.004) updateTransaction(target.id, { reimburseAmount: reimburse });
     }
   }
 }
 
 function retagPaybacks(originId: string, categoryId: string): void {
   for (const tx of listTransactions()) {
+    // The category follows the first booking a payment pays back.
     if (tx.loanOriginId !== originId || !PAYBACK_CATEGORIES.has(tx.categoryId ?? "")) continue;
     updateTransaction(tx.id, { categoryId });
   }
 }
 
 function hasPaybacks(originId: string): boolean {
-  return listTransactions().some((tx) => tx.loanOriginId === originId);
+  return listTransactions().some((tx) => isLinkedTo(tx, originId));
 }
 
 function detachPaybacks(originId: string): void {
-  for (const tx of listTransactions()) {
-    if (tx.loanOriginId !== originId) continue;
-    updateTransaction(tx.id, {
-      loanOriginId: null,
-      categoryId: PAYBACK_CATEGORIES.has(tx.categoryId ?? "") ? null : tx.categoryId,
-    });
+  const ledger = listTransactions();
+  for (const tx of ledger) {
+    if (!isLinkedTo(tx, originId)) continue;
+    updateTransaction(tx.id, unlinkPatch(tx, originId, ledger));
   }
 }
 

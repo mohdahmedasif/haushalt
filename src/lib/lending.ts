@@ -1,4 +1,4 @@
-import type { Person, Transaction } from "../types";
+import type { LoanLink, Person, Transaction } from "../types";
 
 export interface LendingLine {
   id: string;
@@ -46,16 +46,97 @@ export function originKind(tx: Transaction): OriginKind {
 /** Keeps reimburseAmount / loanDirection consistent with amount, category and links. */
 export function normalizeReimburse<T extends Transaction>(tx: T): T {
   if (tx.amount >= 0) {
+    const loanLinks = cleanLinks(paybackLinks(tx), tx.amount);
     return {
       ...tx,
       reimburseAmount: 0,
-      loanDirection: tx.loanOriginId || tx.categoryId === "loan_in" ? "repaid" : null,
+      loanLinks,
+      loanOriginId: loanLinks[0]?.originId ?? null,
+      loanDirection: loanLinks.length || tx.categoryId === "loan_in" ? "repaid" : null,
     };
   }
   let amount = Math.max(0, Number(tx.reimburseAmount) || 0);
   if (amount === 0) amount = loanShare(tx);
   amount = round2(Math.min(amount, Math.abs(tx.amount)));
-  return { ...tx, reimburseAmount: amount, loanDirection: amount > 0 ? "lent" : null, loanOriginId: null };
+  return {
+    ...tx,
+    reimburseAmount: amount,
+    loanDirection: amount > 0 ? "lent" : null,
+    loanOriginId: null,
+    loanLinks: [],
+  };
+}
+
+/**
+ * The outgoing bookings an incoming payment pays back. Older rows (and callers that
+ * only set loanOriginId) count as one link for the whole amount.
+ */
+export function paybackLinks(tx: Pick<Transaction, "amount" | "loanOriginId"> & { loanLinks?: LoanLink[] }): LoanLink[] {
+  if (tx.amount <= 0) return [];
+  if (tx.loanLinks?.length) return tx.loanLinks;
+  return tx.loanOriginId ? [{ originId: tx.loanOriginId, amount: tx.amount }] : [];
+}
+
+/** One link per origin, positive amounts, and never more than the payment itself. */
+export function cleanLinks(links: LoanLink[], total: number): LoanLink[] {
+  const merged: LoanLink[] = [];
+  for (const link of links) {
+    const amount = round2(Math.abs(Number(link.amount) || 0));
+    if (!link.originId || amount <= 0) continue;
+    const same = merged.find((other) => other.originId === link.originId);
+    if (same) same.amount = round2(same.amount + amount);
+    else merged.push({ originId: link.originId, amount });
+  }
+  let left = round2(Math.max(0, total));
+  return merged
+    .map((link) => {
+      const amount = round2(Math.min(link.amount, left));
+      left = round2(left - amount);
+      return { ...link, amount };
+    })
+    .filter((link) => link.amount > 0);
+}
+
+/** How much of an incoming payment is linked to this outgoing booking. */
+export function linkedAmount(tx: Transaction, originId: string): number {
+  if (tx.excluded) return 0;
+  return paybackLinks(tx).find((link) => link.originId === originId)?.amount ?? 0;
+}
+
+/** How much of an incoming payment is linked to any outgoing booking. */
+export function linkedTotal(tx: Transaction): number {
+  if (tx.excluded) return 0;
+  return round2(paybackLinks(tx).reduce((sum, link) => sum + link.amount, 0));
+}
+
+/** Part of an incoming payment not linked to anything yet. */
+export function unlinkedRest(tx: Transaction): number {
+  if (tx.amount <= 0) return 0;
+  return round2(Math.max(0, tx.amount - linkedTotal(tx)));
+}
+
+export function isLinkedTo(tx: Transaction, originId: string): boolean {
+  return paybackLinks(tx).some((link) => link.originId === originId);
+}
+
+/**
+ * Split an incoming payment over open bookings, oldest first, each up to what is
+ * still open. Whatever is left stays unlinked.
+ */
+export function allocateRepayment(amount: number, open: LoanOriginStatus[]): LoanLink[] {
+  let left = round2(amount);
+  const links: LoanLink[] = [];
+  const oldestFirst = [...open].sort((a, b) =>
+    (a.origin.valueDate || a.origin.bookingDate).localeCompare(b.origin.valueDate || b.origin.bookingDate),
+  );
+  for (const status of oldestFirst) {
+    if (left <= 0) break;
+    const take = round2(Math.min(left, status.outstanding > 0 ? status.outstanding : left));
+    if (take <= 0) continue;
+    links.push({ originId: status.origin.id, amount: take });
+    left = round2(left - take);
+  }
+  return links;
 }
 
 const LENT_PURPOSE = /\b(loan|lending|lend)\b/i;
@@ -104,18 +185,20 @@ function personLentPortion(tx: Transaction): number {
   return originKind(tx) === "lent" ? lentPortion(tx) : 0;
 }
 
-/** An incoming booking linked as a payback counts in full. */
+/** The linked part of an incoming payment, over all the bookings it pays back. */
 export function repaidPortion(tx: Transaction): number {
-  if (tx.excluded || tx.amount <= 0 || !tx.loanOriginId) return 0;
-  return Math.abs(tx.amount);
+  if (tx.excluded || tx.amount <= 0) return 0;
+  return linkedTotal(tx);
 }
 
 /** Received paybacks per outgoing booking id. */
 export function paybacksByOrigin(ledger: Transaction[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const tx of ledger) {
-    const portion = repaidPortion(tx);
-    if (portion > 0 && tx.loanOriginId) map.set(tx.loanOriginId, round2((map.get(tx.loanOriginId) ?? 0) + portion));
+    if (tx.excluded || tx.amount <= 0) continue;
+    for (const link of paybackLinks(tx)) {
+      map.set(link.originId, round2((map.get(link.originId) ?? 0) + link.amount));
+    }
   }
   return map;
 }
@@ -126,10 +209,10 @@ export function isLoanOrigin(tx: Transaction): boolean {
 
 export function loanOriginStatus(origin: Transaction, ledger: Transaction[]): LoanOriginStatus {
   const installments = ledger
-    .filter((tx) => tx.loanOriginId === origin.id)
+    .filter((tx) => isLinkedTo(tx, origin.id))
     .sort((a, b) => (a.valueDate || a.bookingDate).localeCompare(b.valueDate || b.bookingDate) || a.id.localeCompare(b.id));
   const lent = lentPortion(origin);
-  const repaid = round2(installments.reduce((sum, tx) => sum + repaidPortion(tx), 0));
+  const repaid = round2(installments.reduce((sum, tx) => sum + linkedAmount(tx, origin.id), 0));
   const outstanding = round2(Math.max(0, lent - repaid));
   return {
     origin,
@@ -191,11 +274,16 @@ export function acceptsLateReimbursement(status: LoanOriginStatus): boolean {
 }
 
 /** Reimburse amount after linking `incoming` — a closed booking grows to cover a late refund. */
-export function reimburseAfterLink(origin: Transaction, incoming: Transaction, ledger: Transaction[]): number {
+export function reimburseAfterLink(
+  origin: Transaction,
+  incoming: Transaction,
+  ledger: Transaction[],
+  amount = Math.abs(incoming.amount),
+): number {
   const received = ledger
-    .filter((tx) => tx.loanOriginId === origin.id && tx.id !== incoming.id)
-    .reduce((sum, tx) => sum + repaidPortion(tx), 0);
-  const next = round2(Math.min(Math.abs(origin.amount), received + Math.abs(incoming.amount)));
+    .filter((tx) => tx.id !== incoming.id)
+    .reduce((sum, tx) => sum + linkedAmount(tx, origin.id), 0);
+  const next = round2(Math.min(Math.abs(origin.amount), received + amount));
   return Math.max(origin.reimburseAmount, next);
 }
 
@@ -209,8 +297,7 @@ export function candidateReturnBookings(origin: Transaction, ledger: Transaction
   return ledger
     .filter((tx) => {
       if (tx.id === origin.id || tx.excluded || tx.amount <= 0) return false;
-      if (tx.loanOriginId && tx.loanOriginId !== origin.id) return false;
-      if (tx.loanOriginId === origin.id) return false;
+      if (isLinkedTo(tx, origin.id) || unlinkedRest(tx) <= 0.005) return false;
       const date = tx.valueDate || tx.bookingDate || "";
       if (earliest && date && date < earliest) return false;
       return true;
@@ -240,17 +327,40 @@ export function attachReturnPatch(origin: Transaction): Partial<Transaction> {
   };
 }
 
+/** Link an incoming payment to several bookings at once. The first one sets its category. */
+export function linkPaybackPatch(links: LoanLink[], ledger: Transaction[]): Partial<Transaction> {
+  const first = ledger.find((tx) => tx.id === links[0]?.originId);
+  if (!first) return { loanLinks: [], loanOriginId: null };
+  return {
+    ...attachReturnPatch(first),
+    loanLinks: links,
+  };
+}
+
+/** Add one more booking to what an incoming payment pays back. */
+export function addLinkPatch(incoming: Transaction, origin: Transaction, amount: number, ledger: Transaction[]): Partial<Transaction> {
+  const links = [...paybackLinks(incoming).filter((link) => link.originId !== origin.id), { originId: origin.id, amount }];
+  return linkPaybackPatch(links, ledger);
+}
+
 export function detachReturnPatch(tx: Transaction): Partial<Transaction> {
   return {
     loanOriginId: null,
+    loanLinks: [],
     loanDirection: null,
     categoryId: tx.splits.length || !PAYBACK_CATEGORIES.has(tx.categoryId ?? "") ? tx.categoryId : null,
   };
 }
 
+/** Unlink one booking; the payment stays linked to the others. */
+export function unlinkPatch(tx: Transaction, originId: string, ledger: Transaction[]): Partial<Transaction> {
+  const rest = paybackLinks(tx).filter((link) => link.originId !== originId);
+  return rest.length ? linkPaybackPatch(rest, ledger) : detachReturnPatch(tx);
+}
+
 /** Incoming money that looks like it pays back a pending booking of this kind (or any kind). */
 export function isWaitingToAttach(tx: Transaction, ledger: Transaction[], people: Person[], kind?: OriginKind): boolean {
-  if (tx.amount <= 0 || tx.excluded || tx.loanOriginId || tx.splits.length) return false;
+  if (tx.amount <= 0 || tx.excluded || paybackLinks(tx).length || tx.splits.length) return false;
   if (tx.categoryId) {
     if (tx.categoryId === "loan_in") {
       if (kind === "back") return false;
@@ -290,13 +400,42 @@ export function splitLoanPatch(
   splits: Transaction["splits"],
   loanPersonId: string | null,
 ): Partial<Transaction> {
-  const personLoan = splits.some((line) => line.categoryId === "loan_out");
+  const lentLines = splits.filter((line) => line.categoryId === "loan_out");
+  const firstPerson = lentLines.find((line) => line.personId)?.personId ?? null;
   return {
-    splits,
+    splits: splits.map((line) => (line.categoryId === "loan_out" ? line : { ...line, personId: undefined })),
     categoryId: null,
-    loanOriginId: tx.amount < 0 ? null : tx.loanOriginId,
-    loanPersonId: personLoan ? loanPersonId : null,
+    ...(tx.amount < 0 ? { loanOriginId: null } : {}),
+    loanPersonId: lentLines.length ? firstPerson ?? loanPersonId : null,
   };
+}
+
+/** People a lent booking is owed by: each lent split part's person, or the booking's person. */
+export function originPeople(origin: Pick<Transaction, "loanPersonId" | "splits">): string[] {
+  const ids = new Set<string>();
+  for (const line of origin.splits) {
+    if (line.categoryId !== "loan_out") continue;
+    const id = line.personId || origin.loanPersonId;
+    if (id) ids.add(id);
+  }
+  if (!ids.size && origin.loanPersonId) ids.add(origin.loanPersonId);
+  return [...ids];
+}
+
+/** How much of a lent booking this person owes. */
+export function personShare(origin: Transaction, person: Person): number {
+  const total = personLentPortion(origin);
+  if (total <= 0) return 0;
+  const lentLines = origin.splits.filter((line) => line.categoryId === "loan_out");
+  if (lentLines.some((line) => line.personId)) {
+    const lineTotal = lentLines.reduce((sum, line) => sum + Math.abs(line.amount), 0);
+    const mine = lentLines
+      .filter((line) => (line.personId || origin.loanPersonId) === person.id)
+      .reduce((sum, line) => sum + Math.abs(line.amount), 0);
+    // reimburseAmount may have been lowered by hand: scale every part the same way.
+    return lineTotal > 0 ? round2((mine / lineTotal) * total) : 0;
+  }
+  return origin.loanPersonId === person.id || belongsToPerson(origin, person) ? total : 0;
 }
 
 export function belongsToPerson(
@@ -311,13 +450,16 @@ export function belongsToPerson(
 }
 
 export function originMatchesIncoming(
-  origin: Pick<Transaction, "loanPersonId" | "counterparty" | "iban">,
+  origin: Pick<Transaction, "loanPersonId" | "counterparty" | "iban"> & { splits?: Transaction["splits"] },
   incoming: Pick<Transaction, "counterparty" | "iban">,
   people: Person[] = [],
 ): boolean {
-  if (origin.loanPersonId) {
-    const person = people.find((p) => p.id === origin.loanPersonId);
-    return person ? belongsToPerson({ ...incoming, loanPersonId: null }, person) : false;
+  const owedBy = originPeople({ loanPersonId: origin.loanPersonId, splits: origin.splits ?? [] });
+  if (owedBy.length) {
+    return owedBy.some((id) => {
+      const person = people.find((p) => p.id === id);
+      return person ? belongsToPerson({ ...incoming, loanPersonId: null }, person) : false;
+    });
   }
   const originIban = (origin.iban || "").replace(/\s/g, "").toUpperCase();
   const incomingIban = (incoming.iban || "").replace(/\s/g, "").toUpperCase();
@@ -326,19 +468,30 @@ export function originMatchesIncoming(
 }
 
 export function buildLending(people: Person[], transactions: Transaction[]): LendingRow[] {
+  const origins = allLoanOrigins(transactions);
+  const paybacks = transactions.filter((tx) => tx.amount > 0 && !tx.excluded && paybackLinks(tx).length);
   return people
     .map((person) => {
-      const origins = allLoanOrigins(transactions).filter(
-        (tx) => personLentPortion(tx) > 0 && (tx.loanPersonId === person.id || belongsToPerson(tx, person)),
-      );
-      const originIds = new Set(origins.map((tx) => tx.id));
-      const installments = transactions.filter((tx) => tx.loanOriginId && originIds.has(tx.loanOriginId));
+      const mine = origins
+        .map((origin) => ({ origin, share: personShare(origin, person) }))
+        .filter((row) => row.share > 0);
+      const repaidLines: LendingLine[] = [];
+      for (const { origin } of mine) {
+        // With several people on one booking, a repayment counts for whoever sent it.
+        const shared = originPeople(origin).length > 1;
+        for (const tx of paybacks) {
+          const amount = linkedAmount(tx, origin.id);
+          if (amount <= 0) continue;
+          if (shared && !(tx.loanPersonId === person.id || belongsToPerson({ ...tx, loanPersonId: null }, person))) continue;
+          repaidLines.push(line(tx, "repaid", amount));
+        }
+      }
       const lines: LendingLine[] = [
-        ...origins.map((tx) => line(tx, "lent", personLentPortion(tx))),
-        ...installments.map((tx) => line(tx, "repaid", repaidPortion(tx))),
-      ].sort((a, b) => a.date.localeCompare(b.date));
-      const lent = round2(origins.reduce((sum, tx) => sum + personLentPortion(tx), 0));
-      const repaid = round2(installments.reduce((sum, tx) => sum + repaidPortion(tx), 0));
+        ...mine.map(({ origin, share }) => line(origin, "lent", share)),
+        ...mergeLines(repaidLines),
+      ].sort((a, b) => a.date.localeCompare(b.date) || (a.direction === "lent" ? -1 : 1));
+      const lent = round2(mine.reduce((sum, row) => sum + row.share, 0));
+      const repaid = round2(repaidLines.reduce((sum, row) => sum + row.amount, 0));
       return {
         person,
         lent,
@@ -349,6 +502,17 @@ export function buildLending(people: Person[], transactions: Transaction[]): Len
     })
     .filter((row) => row.lent > 0)
     .sort((a, b) => b.outstanding - a.outstanding);
+}
+
+/** One line per repayment, even when it pays back several of this person's loans. */
+function mergeLines(lines: LendingLine[]): LendingLine[] {
+  const out: LendingLine[] = [];
+  for (const row of lines) {
+    const same = out.find((other) => other.id === row.id);
+    if (same) same.amount = round2(same.amount + row.amount);
+    else out.push({ ...row });
+  }
+  return out;
 }
 
 function namesOverlap(a: string, b: string): boolean {

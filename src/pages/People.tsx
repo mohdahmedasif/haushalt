@@ -183,7 +183,7 @@ export function PeoplePage({
             emptyText: (
               <EmptyState
                 title="Nothing waiting to come back"
-                body="Turn on To be reimbursed on a booking that a shop, your employer or someone else pays back."
+                body="Turn on Expected refund on a booking that a shop, your employer or someone else pays back."
               />
             ),
           }}

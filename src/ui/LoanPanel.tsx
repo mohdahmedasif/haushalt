@@ -3,14 +3,19 @@ import { Button, Select, Switch } from "antd";
 import { formatDayShort } from "../lib/dates";
 import {
   acceptsLateReimbursement,
-  attachReturnPatch,
+  addLinkPatch,
+  allocateRepayment,
   candidateReturnBookings,
-  detachReturnPatch,
+  linkedAmount,
+  linkPaybackPatch,
   loanOriginStatus,
   openOriginsForAttach,
   originKind,
   originMatchesIncoming,
+  paybackLinks,
   reimbursePatch,
+  unlinkedRest,
+  unlinkPatch,
   type LoanOriginStatus,
 } from "../lib/lending";
 import { formatEur } from "../lib/money";
@@ -30,14 +35,23 @@ export function LoanPanel({
   onPatch: Patch;
 }) {
   if (tx.amount < 0) return <Reimbursable tx={tx} ledger={ledger} onPatch={onPatch} />;
-  const origin = tx.loanOriginId ? ledger.find((row) => row.id === tx.loanOriginId) : null;
-  if (origin) return <LinkedPayback tx={tx} origin={origin} ledger={ledger} onPatch={onPatch} />;
-  if (tx.amount > 0) {
-    const openHits = openOriginsForAttach(tx, people, ledger, undefined, true);
-    if (!openHits.length) return null;
-    return <LinkToOrigin tx={tx} openHits={openHits} onPatch={onPatch} />;
-  }
-  return null;
+  if (tx.amount <= 0) return null;
+  const linked = paybackLinks(tx).filter((link) => ledger.some((row) => row.id === link.originId));
+  const rest = unlinkedRest(tx);
+  const linkedIds = new Set(linked.map((link) => link.originId));
+  const openHits =
+    rest > 0.005
+      ? openOriginsForAttach(tx, people, ledger, undefined, true).filter((hit) => !linkedIds.has(hit.origin.id))
+      : [];
+  if (!linked.length && !openHits.length) return null;
+  return (
+    <>
+      {linked.length > 0 && <LinkedPayback tx={tx} ledger={ledger} onPatch={onPatch} />}
+      {openHits.length > 0 && (
+        <LinkToOrigin tx={tx} rest={rest} openHits={openHits} ledger={ledger} people={people} onPatch={onPatch} />
+      )}
+    </>
+  );
 }
 
 function Reimbursable({ tx, ledger, onPatch }: { tx: Transaction; ledger: Transaction[]; onPatch: Patch }) {
@@ -55,7 +69,7 @@ function Reimbursable({ tx, ledger, onPatch }: { tx: Transaction; ledger: Transa
       ? "Fully paid back"
       : `${formatEur(status.outstanding)} to go`
     : full
-      ? "Fully reimbursed"
+      ? "Fully refunded"
       : status.settled
         ? "Closed"
         : "Open";
@@ -63,7 +77,7 @@ function Reimbursable({ tx, ledger, onPatch }: { tx: Transaction; ledger: Transa
   return (
     <section className="booking-panel mb-panel">
       <div className="mb-head">
-        <span className="booking-label">{isLoan ? "Lent" : "To be reimbursed"}</span>
+        <span className="booking-label">{isLoan ? "Lent" : "Expected refund"}</span>
         {!isLoan && (
           <Switch
             size="small"
@@ -112,12 +126,17 @@ function Reimbursable({ tx, ledger, onPatch }: { tx: Transaction; ledger: Transa
                 <li key={row.id}>
                   <span className="mb-date">{formatDayShort(row.valueDate || row.bookingDate)}</span>
                   <span className="mb-who">{row.counterparty || "Incoming"}</span>
-                  <span className="mb-amount money">+{formatEur(row.amount)}</span>
+                  <span className="mb-amount money">
+                    +{formatEur(linkedAmount(row, tx.id))}
+                    {linkedAmount(row, tx.id) < row.amount - 0.005 ? (
+                      <span className="mb-of"> of {formatEur(row.amount)}</span>
+                    ) : null}
+                  </span>
                   <button
                     type="button"
                     className="mb-unlink"
                     title="Unlink"
-                    onClick={() => void onPatch(row.id, detachReturnPatch(row))}
+                    onClick={() => void onPatch(row.id, unlinkPatch(row, tx.id, ledger))}
                   >
                     ×
                   </button>
@@ -176,40 +195,69 @@ function LinkIncoming({
           label: `${formatDayShort(row.valueDate || row.bookingDate)} · ${row.counterparty || "Incoming"} · ${formatEur(row.amount)}`,
         }))}
       />
-      <Button type="primary" disabled={!selectedId} onClick={() => selectedId && void onPatch(selectedId, attachReturnPatch(origin))}>
+      <Button
+        type="primary"
+        disabled={!selectedId}
+        onClick={() => {
+          const incoming = candidates.find((row) => row.id === selectedId);
+          if (!incoming) return;
+          const free = unlinkedRest(incoming);
+          // A loan takes what is still open; a refund can take the whole rest.
+          const amount = originKind(origin) === "lent" && outstanding > 0 ? Math.min(free, outstanding) : free;
+          void onPatch(incoming.id, addLinkPatch(incoming, origin, amount, ledger));
+        }}
+      >
         Link
       </Button>
     </div>
   );
 }
 
-function LinkedPayback({
-  tx,
-  origin,
-  ledger,
-  onPatch,
-}: {
-  tx: Transaction;
-  origin: Transaction;
-  ledger: Transaction[];
-  onPatch: Patch;
-}) {
-  const status = loanOriginStatus(origin, ledger);
-  const isLoan = originKind(origin) === "lent";
+function LinkedPayback({ tx, ledger, onPatch }: { tx: Transaction; ledger: Transaction[]; onPatch: Patch }) {
+  const links = paybackLinks(tx)
+    .map((link) => ({ link, origin: ledger.find((row) => row.id === link.originId) }))
+    .filter((row): row is { link: (typeof row)["link"]; origin: Transaction } => Boolean(row.origin));
+  const allLent = links.every(({ origin }) => originKind(origin) === "lent");
+  const several = links.length > 1;
   return (
     <section className="booking-panel mb-panel">
       <div className="mb-head">
-        <span className="booking-label">{isLoan ? "Paid back" : "Reimbursed"}</span>
-        <Button size="small" type="link" onClick={() => void onPatch(tx.id, detachReturnPatch(tx))}>
-          Unlink
-        </Button>
+        <span className="booking-label">
+          {allLent ? "Paid back" : "Refunded"}
+          {several ? ` · ${links.length} bookings` : ""}
+        </span>
+        {!several && (
+          <Button size="small" type="link" onClick={() => void onPatch(tx.id, unlinkPatch(tx, links[0].origin.id, ledger))}>
+            Unlink
+          </Button>
+        )}
       </div>
-      <div className="mb-origin">
-        <span className="mb-date">{formatDayShort(origin.valueDate || origin.bookingDate)}</span>
-        <span className="mb-who">{origin.counterparty || "Booking"}</span>
-        <span className="money">{formatEur(Math.abs(origin.amount))}</span>
-      </div>
-      <OriginProgress status={status} isLoan={isLoan} />
+      {links.map(({ link, origin }) => {
+        const isLoan = originKind(origin) === "lent";
+        return (
+          <div key={origin.id} className="mb-linked">
+            <div className="mb-origin">
+              <span className="mb-date">{formatDayShort(origin.valueDate || origin.bookingDate)}</span>
+              <span className="mb-who">{origin.counterparty || "Booking"}</span>
+              <span className="money">
+                {several ? `${formatEur(link.amount)} of ` : ""}
+                {formatEur(Math.abs(origin.amount))}
+              </span>
+              {several && (
+                <button
+                  type="button"
+                  className="mb-unlink"
+                  title="Unlink this booking"
+                  onClick={() => void onPatch(tx.id, unlinkPatch(tx, origin.id, ledger))}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <OriginProgress status={loanOriginStatus(origin, ledger)} isLoan={isLoan} />
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -233,19 +281,31 @@ function OriginProgress({ status, isLoan }: { status: LoanOriginStatus; isLoan: 
 
 function LinkToOrigin({
   tx,
+  rest,
   openHits,
+  ledger,
+  people,
   onPatch,
 }: {
   tx: Transaction;
-  openHits: ReturnType<typeof openOriginsForAttach>;
+  rest: number;
+  openHits: LoanOriginStatus[];
+  ledger: Transaction[];
+  people: Person[];
   onPatch: Patch;
 }) {
   const [originId, setOriginId] = useState<string | undefined>(undefined);
   const selectedId = openHits.some((hit) => hit.origin.id === originId) ? originId : undefined;
+  const partly = paybackLinks(tx).length > 0;
+  // Open loans to whoever sent this money: one payment can settle several of them.
+  const senderLoans = openHits.filter(
+    (hit) => originKind(hit.origin) === "lent" && hit.outstanding > 0.005 && originMatchesIncoming(hit.origin, tx, people),
+  );
+  const spread = senderLoans.length > 1 ? allocateRepayment(rest, senderLoans) : [];
   const groups = (
     [
       { label: "Lent to people", kind: "lent" as const },
-      { label: "To be reimbursed", kind: "back" as const },
+      { label: "Expected refunds", kind: "back" as const },
     ] as const
   )
     .map((group) => ({
@@ -264,8 +324,30 @@ function LinkToOrigin({
   return (
     <section className="booking-panel mb-panel">
       <div className="mb-head">
-        <span className="booking-label">Paid back or reimbursed?</span>
+        <span className="booking-label">
+          {partly ? `${formatEur(rest)} not linked yet` : "Paid back or reimbursed?"}
+        </span>
       </div>
+      {spread.length > 1 && (
+        <div className="mb-spread">
+          <span className="mb-of">
+            Covers {spread.length} open loans, oldest first:{" "}
+            {spread
+              .map((link) => {
+                const origin = ledger.find((row) => row.id === link.originId);
+                return `${formatEur(link.amount)} (${formatDayShort(origin?.valueDate || origin?.bookingDate || "")})`;
+              })
+              .join(", ")}
+          </span>
+          <Button
+            size="small"
+            type="primary"
+            onClick={() => void onPatch(tx.id, linkPaybackPatch([...paybackLinks(tx), ...spread], ledger))}
+          >
+            Link all
+          </Button>
+        </div>
+      )}
       <div className="mb-link">
         <Select
           showSearch
@@ -278,11 +360,14 @@ function LinkToOrigin({
           options={groups}
         />
         <Button
-          type="primary"
+          type={spread.length > 1 ? "default" : "primary"}
           disabled={!selectedId}
           onClick={() => {
-            const origin = openHits.find((hit) => hit.origin.id === selectedId)?.origin;
-            if (origin) void onPatch(tx.id, attachReturnPatch(origin));
+            const hit = openHits.find((row) => row.origin.id === selectedId);
+            if (!hit) return;
+            const lent = originKind(hit.origin) === "lent";
+            const amount = lent && hit.outstanding > 0 ? Math.min(rest, hit.outstanding) : rest;
+            void onPatch(tx.id, addLinkPatch(tx, hit.origin, amount, ledger));
           }}
         >
           Link

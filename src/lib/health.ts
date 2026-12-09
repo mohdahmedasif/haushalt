@@ -1,4 +1,6 @@
 import {
+  paybackLinks,
+  unlinkedRest,
   allLoanOrigins,
   isWaitingToAttach,
   loanOriginStatus,
@@ -30,7 +32,21 @@ export function findLedgerIssues(ledger: Transaction[], people: Person[]): Ledge
   const issues: LedgerIssue[] = [];
 
   for (const tx of ledger) {
-    if (tx.excluded || tx.amount <= 0 || tx.loanOriginId) continue;
+    if (tx.excluded || tx.amount <= 0) continue;
+    if (paybackLinks(tx).length) {
+      const rest = unlinkedRest(tx);
+      if (rest > 0.005) {
+        issues.push({
+          kind: "unlinked",
+          txId: tx.id,
+          date: day(tx),
+          amount: rest,
+          label: tx.counterparty || tx.bookingText || "Incoming",
+          detail: "Part of this payment is not linked to anything. Until it is, it counts as income",
+        });
+      }
+      continue;
+    }
     const tagged = PAYBACK_CATEGORIES.has(tx.categoryId ?? "");
     if (tagged || isWaitingToAttach(tx, ledger, people)) {
       issues.push({

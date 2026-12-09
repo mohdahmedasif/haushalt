@@ -91,6 +91,12 @@ export interface SplitLine {
   personId?: string | null;
 }
 
+/** Part of an incoming payment that pays back one outgoing booking. */
+export interface LoanLink {
+  originId: string;
+  amount: number;
+}
+
 export interface Transaction {
   id: string;
   fingerprint: string;
@@ -120,8 +126,10 @@ export interface Transaction {
   loanDirection: "lent" | "repaid" | null;
   /** Outgoing only: how much of this booking someone pays back (refund, employer, person). 0 = all mine. */
   reimburseAmount: number;
-  /** Incoming payback points at the outgoing booking it reimburses. */
+  /** Incoming payback: the first outgoing booking it pays back (kept in step with loanLinks). */
   loanOriginId: string | null;
+  /** Incoming payback: every outgoing booking it pays back, and how much of it goes to each. */
+  loanLinks: LoanLink[];
   importId: string | null;
   source: "bank" | "cash";
   createdAt: string;

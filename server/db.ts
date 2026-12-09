@@ -20,6 +20,7 @@ import type {
   GoldLot,
   GoldPiece,
   ImportBatch,
+  LoanLink,
   ParsedRow,
   Person,
   SplitLine,
@@ -79,6 +80,7 @@ function ledgerFor(profileId: string): DatabaseSync {
       repairAccountFeeMonths();
       repairSpreads();
       syncSplitWalletMoves();
+      backfillLoanLinks();
     });
   }
   return ledger;
@@ -226,6 +228,7 @@ function initLedger(): void {
 
   ensureColumn("transactions", "loan_origin_id", "TEXT");
   ensureColumn("transactions", "reimburse_amount", "REAL NOT NULL DEFAULT 0");
+  ensureColumn("transactions", "loan_links", "TEXT NOT NULL DEFAULT '[]'");
   db.exec(`UPDATE transactions SET reimburse_amount = ABS(amount)
     WHERE reimburse_amount = 0 AND amount < 0 AND category_id IN ('loan_out', 'money_back')`);
   db.exec(`UPDATE transactions SET category_id = NULL WHERE category_id = 'money_back'`);
@@ -677,8 +680,8 @@ export function insertTransaction(input: Transaction): void {
       id, fingerprint, account_iban, booking_date, value_date, month, booking_text, purpose,
       counterparty, iban, bic, amount, currency, end_to_end_ref, mandate_ref, creditor_id, info,
       category_id, splits, spread_months, spread_start, excluded, notes, loan_person_id,
-      loan_direction, loan_origin_id, import_id, source, created_at, reimburse_amount
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      loan_direction, loan_origin_id, import_id, source, created_at, reimburse_amount, loan_links
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     tx.id,
     tx.fingerprint,
@@ -710,17 +713,21 @@ export function insertTransaction(input: Transaction): void {
     tx.source,
     tx.createdAt,
     tx.reimburseAmount,
+    JSON.stringify(tx.loanLinks),
   );
 }
 
 export function updateTransaction(id: string, patch: Partial<Transaction>): Transaction | undefined {
   const current = getTransaction(id);
   if (!current) return undefined;
-  const next = normalizeReimburse({ ...current, ...patch, id: current.id, fingerprint: current.fingerprint });
+  const merged = { ...current, ...patch, id: current.id, fingerprint: current.fingerprint };
+  // Setting only loanOriginId means "pays back that one booking": drop the old links.
+  if ("loanOriginId" in patch && !("loanLinks" in patch)) merged.loanLinks = [];
+  const next = normalizeReimburse(merged);
   db.prepare(
     `UPDATE transactions SET
       category_id=?, splits=?, spread_months=?, spread_start=?, excluded=?, notes=?,
-      loan_person_id=?, loan_direction=?, loan_origin_id=?, month=?, reimburse_amount=?
+      loan_person_id=?, loan_direction=?, loan_origin_id=?, month=?, reimburse_amount=?, loan_links=?
      WHERE id=?`,
   ).run(
     next.categoryId,
@@ -734,6 +741,7 @@ export function updateTransaction(id: string, patch: Partial<Transaction>): Tran
     next.loanOriginId,
     next.month,
     next.reimburseAmount,
+    JSON.stringify(next.loanLinks),
     id,
   );
   return getTransaction(id);
@@ -1182,6 +1190,50 @@ function reassignCategory(fromId: string, toId: string): void {
   db.prepare("UPDATE rules SET category_id = ? WHERE category_id = ?").run(toId, fromId);
 }
 
+function parseLinks(raw: unknown): LoanLink[] {
+  try {
+    const links = JSON.parse(String(raw || "[]"));
+    return Array.isArray(links)
+      ? links
+          .filter((l) => l && typeof l.originId === "string")
+          .map((l) => ({ originId: String(l.originId), amount: Number(l.amount) || 0 }))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Older paybacks only knew one origin: store it as a link for the whole amount.
+ * Older lent split parts had no person: give them the booking's person.
+ */
+export function backfillLoanLinks(): void {
+  const paybacks = db
+    .prepare(`SELECT id, amount, loan_origin_id FROM transactions
+      WHERE loan_origin_id IS NOT NULL AND amount > 0 AND loan_links = '[]'`)
+    .all() as { id: string; amount: number; loan_origin_id: string }[];
+  const setLinks = db.prepare("UPDATE transactions SET loan_links = ? WHERE id = ?");
+  for (const row of paybacks) {
+    setLinks.run(JSON.stringify([{ originId: row.loan_origin_id, amount: Number(row.amount) }]), row.id);
+  }
+  const splits = db
+    .prepare(`SELECT id, splits, loan_person_id FROM transactions
+      WHERE loan_person_id IS NOT NULL AND splits LIKE '%"loan_out"%'`)
+    .all() as { id: string; splits: string; loan_person_id: string }[];
+  const setSplits = db.prepare("UPDATE transactions SET splits = ? WHERE id = ?");
+  for (const row of splits) {
+    const lines = JSON.parse(row.splits || "[]") as SplitLine[];
+    if (!Array.isArray(lines)) continue;
+    let changed = false;
+    const next = lines.map((line) => {
+      if (line.categoryId !== "loan_out" || line.personId) return line;
+      changed = true;
+      return { ...line, personId: row.loan_person_id };
+    });
+    if (changed) setSplits.run(JSON.stringify(next), row.id);
+  }
+}
+
 /** Parts in the same category become one part. Money Lent parts stay apart (one per person). */
 export function mergeSplitParts(lines: SplitLine[]): SplitLine[] {
   const out: SplitLine[] = [];
@@ -1284,6 +1336,7 @@ function rowToTransaction(r: Record<string, unknown>): Transaction {
     loanPersonId: r.loan_person_id ? String(r.loan_person_id) : null,
     loanDirection: (r.loan_direction as Transaction["loanDirection"]) ?? null,
     loanOriginId: r.loan_origin_id ? String(r.loan_origin_id) : null,
+    loanLinks: parseLinks(r.loan_links),
     reimburseAmount: Number(r.reimburse_amount ?? 0),
     importId: r.import_id ? String(r.import_id) : null,
     source: (r.source as Transaction["source"]) || "bank",
@@ -1402,6 +1455,7 @@ export function restoreBackup(input: unknown): Record<string, number> {
   }
   // An older backup may predate category groups, merges or loan links: upgrade it now.
   ensureSeedCategories();
+  backfillLoanLinks();
   repairSpreads();
   return restored;
 }

@@ -1,5 +1,5 @@
 import { spreadMonthsFor } from "./dates";
-import { lentPortion, paybacksByOrigin } from "./lending";
+import { lentPortion, paybackLinks, paybacksByOrigin } from "./lending";
 import { cents } from "./money";
 import type { Category, MonthSummary, Transaction } from "../types";
 
@@ -54,8 +54,14 @@ export function summarizeMonth(
   const originIds = new Set(transactions.filter((tx) => tx.amount < 0).map((tx) => tx.id));
 
   for (const tx of transactions) {
-    if (tx.loanOriginId && tx.amount > 0 && originIds.has(tx.loanOriginId)) continue;
-    const amount = round2(allocatedAmount(tx, month) * keptShare(tx, paybacks));
+    // A payback is netted against what it pays back; only an unlinked rest counts here.
+    const linked =
+      tx.amount > 0 && !tx.excluded
+        ? paybackLinks(tx).reduce((sum, link) => sum + (originIds.has(link.originId) ? link.amount : 0), 0)
+        : 0;
+    if (linked > 0 && linked >= tx.amount - 0.005) continue;
+    const unlinkedShare = linked > 0 ? (tx.amount - linked) / tx.amount : 1;
+    const amount = round2(allocatedAmount(tx, month) * keptShare(tx, paybacks) * unlinkedShare);
     if (amount === 0 && !(tx.spreadMonths > 1 && tx.spreadStart)) {
       if (tx.month === month && !tx.excluded && !tx.categoryId && tx.splits.length === 0) {
         uncategorized += 1;
