@@ -42,7 +42,7 @@ export function CashBookingForm({
 }) {
   const isOut = movement.type === "cash_out";
   const isBank = movement.type === "bank_out";
-  const expenseCats = categories.filter((c) => c.kind === "expense");
+  const expenseCats = categories.filter((c) => c.kind === "expense" || c.kind === "savings");
   const inCats = categories.filter((c) => c.kind === "income" || c.id === "loan_in");
   const pickCats = isOut ? expenseCats : inCats;
 

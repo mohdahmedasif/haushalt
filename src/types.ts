@@ -1,4 +1,5 @@
-export type CategoryKind = "expense" | "income" | "transfer";
+/** savings: money put aside (investments, savings plans). Not spending, but not left over either. */
+export type CategoryKind = "expense" | "income" | "savings" | "transfer";
 
 export type PersonRole = "self" | "spouse" | "family" | "borrower" | "merchant";
 
@@ -57,6 +58,8 @@ export interface Category {
   id: string;
   name: string;
   kind: CategoryKind;
+  /** Heading it is listed under, e.g. "Home". See CATEGORY_GROUPS. */
+  group: string;
   budget: number;
   color: string;
   sort: number;
@@ -64,6 +67,8 @@ export interface Category {
   excludeFromBudget: boolean;
   /** Include this category as a row on the year report sheet. */
   showInReport: boolean;
+  /** Date of the latest booking in this category, null if never used. Set by the API. */
+  lastUsed?: string | null;
 }
 
 export interface CategoryRule {
@@ -201,6 +206,8 @@ export interface MonthSummary {
   month: string;
   income: number;
   expense: number;
+  /** Net money moved into savings categories. */
+  saved: number;
   leftover: number;
   uncategorized: number;
   cashOnHand: number;

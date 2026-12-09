@@ -1,7 +1,17 @@
 import { summarizeMonth } from "./summary";
+import { compareCategories } from "../data/categories";
 import type { Category, Transaction } from "../types";
 
-export type SheetRowKind = "expense" | "income" | "total-expense" | "total-income" | "grand";
+export type SheetRowKind =
+  | "section"
+  | "expense"
+  | "savings"
+  | "income"
+  | "subtotal"
+  | "total-expense"
+  | "total-savings"
+  | "total-income"
+  | "grand";
 
 export interface YearSheetRow {
   id: string;
@@ -31,42 +41,67 @@ export function buildYearSheet(
   const headers = MONTH_SHORT.map((name) => `${name}-${String(year).slice(2)}`);
   const summaries = monthKeys.map((month) => summarizeMonth(month, transactions, categories));
 
-  const onSheet = categories.filter((c) => c.showInReport);
-  const expenses = onSheet.filter((c) => c.kind === "expense").sort((a, b) => a.sort - b.sort);
-  const incomes = onSheet.filter((c) => c.kind === "income").sort((a, b) => a.sort - b.sort);
+  const onSheet = categories.filter((c) => c.showInReport).sort(compareCategories);
+  const expenses = onSheet.filter((c) => c.kind === "expense");
+  const savings = onSheet.filter((c) => c.kind === "savings");
+  const incomes = onSheet.filter((c) => c.kind === "income");
 
-  const expenseRows = expenses.map((cat, i) =>
-    categoryRow(cat, i + 1, "expense", summaries, (raw) => -raw),
-  );
+  const rows: YearSheetRow[] = [];
+  let number = 0;
+  const expenseRows: YearSheetRow[] = [];
+  for (const [group, cats] of byGroup(expenses)) {
+    rows.push(sectionRow(group));
+    const groupRows = cats.map((cat) => categoryRow(cat, ++number, "expense", summaries, (raw) => -raw));
+    rows.push(...groupRows);
+    expenseRows.push(...groupRows);
+    if (groupRows.length > 1) rows.push(sumRows(`subtotal:${group}`, "subtotal", `${group} total`, groupRows));
+  }
+  const totalExpense = sumRows("total-expense", "total-expense", "Total Expense", expenseRows);
+  rows.push(totalExpense);
 
-  const incomeRows = incomes.map((cat, i) =>
-    categoryRow(cat, i + 1, "income", summaries, (raw) => raw),
-  );
+  const savingsRows = savings.map((cat) => categoryRow(cat, ++number, "savings", summaries, (raw) => -raw));
+  const totalSavings = sumRows("total-savings", "total-savings", "Total Savings", savingsRows);
+  if (savingsRows.length) rows.push(sectionRow("Savings"), ...savingsRows, totalSavings);
 
-  const totalExpense = sumRows("total-expense", "Total Expense", expenseRows);
-  const totalIncome = sumRows("total-income", "Total Income", incomeRows);
-  const grand: YearSheetRow = {
+  const incomeRows = incomes.map((cat, i) => categoryRow(cat, i + 1, "income", summaries, (raw) => raw));
+  const totalIncome = sumRows("total-income", "total-income", "Total Income", incomeRows);
+  rows.push(sectionRow("Income"), ...incomeRows, totalIncome);
+
+  rows.push({
     id: "grand",
     number: "",
     label: "Grand Total",
-    budget: round2(totalIncome.budget - totalExpense.budget),
-    months: totalIncome.months.map((value, i) => round2(value - totalExpense.months[i])),
-    total: round2(totalIncome.total - totalExpense.total),
+    budget: round2(totalIncome.budget - totalExpense.budget - totalSavings.budget),
+    months: totalIncome.months.map((value, i) => round2(value - totalExpense.months[i] - totalSavings.months[i])),
+    total: round2(totalIncome.total - totalExpense.total - totalSavings.total),
     kind: "grand",
-  };
+  });
 
-  return {
-    year,
-    monthKeys,
-    headers,
-    rows: [...expenseRows, totalExpense, ...incomeRows, totalIncome, grand],
-  };
+  return { year, monthKeys, headers, rows };
+}
+
+function byGroup(categories: Category[]): [string, Category[]][] {
+  const groups: [string, Category[]][] = [];
+  for (const c of categories) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === c.group) last[1].push(c);
+    else groups.push([c.group, [c]]);
+  }
+  return groups;
+}
+
+function sectionRow(label: string): YearSheetRow {
+  return { id: `section:${label}`, number: "", label, budget: 0, months: Array(12).fill(0), total: 0, kind: "section" };
 }
 
 export function yearSheetToCsv(sheet: YearSheet): string {
   const header = ["#", "Expenses/Month", "Budget", ...sheet.headers, "Total"];
   const lines = [header.join(",")];
   for (const row of sheet.rows) {
+    if (row.kind === "section") {
+      lines.push(["", csvCell(row.label)].join(","));
+      continue;
+    }
     const cells = [
       row.number,
       csvCell(row.label),
@@ -82,7 +117,7 @@ export function yearSheetToCsv(sheet: YearSheet): string {
 function categoryRow(
   category: Category,
   number: number,
-  kind: "expense" | "income",
+  kind: "expense" | "savings" | "income",
   summaries: { byCategory: Record<string, number> }[],
   sign: (raw: number) => number,
 ): YearSheetRow {
@@ -98,7 +133,7 @@ function categoryRow(
   };
 }
 
-function sumRows(id: SheetRowKind, label: string, rows: YearSheetRow[]): YearSheetRow {
+function sumRows(id: string, kind: SheetRowKind, label: string, rows: YearSheetRow[]): YearSheetRow {
   const months = Array.from({ length: 12 }, (_, i) =>
     round2(rows.reduce((sum, row) => sum + row.months[i], 0)),
   );
@@ -109,7 +144,7 @@ function sumRows(id: SheetRowKind, label: string, rows: YearSheetRow[]): YearShe
     budget: round2(rows.reduce((sum, row) => sum + row.budget, 0)),
     months,
     total: round2(months.reduce((sum, value) => sum + value, 0)),
-    kind: id,
+    kind,
   };
 }
 

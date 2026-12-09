@@ -39,6 +39,16 @@ export function summarizeMonth(
 
   let income = 0;
   let expense = 0;
+  let saved = 0;
+  const count = (category: Category | undefined, share: number) => {
+    if (!category || category.excludeFromBudget) return;
+    if (category.kind === "savings") {
+      saved -= share;
+      return;
+    }
+    if (share > 0) income += share;
+    if (share < 0) expense += Math.abs(share);
+  };
   let uncategorized = 0;
   const paybacks = paybacksByOrigin(transactions);
   const originIds = new Set(transactions.filter((tx) => tx.amount < 0).map((tx) => tx.id));
@@ -63,11 +73,7 @@ export function summarizeMonth(
       for (const line of tx.splits) {
         const share = lineShare(tx, line, amount);
         byCategory[line.categoryId] = (byCategory[line.categoryId] ?? 0) + share;
-        const splitCat = categories.find((c) => c.id === line.categoryId);
-        if (splitCat && !splitCat.excludeFromBudget) {
-          if (share > 0) income += share;
-          if (share < 0) expense += Math.abs(share);
-        }
+        count(categories.find((c) => c.id === line.categoryId), share);
       }
       continue;
     }
@@ -76,7 +82,10 @@ export function summarizeMonth(
       byCategory[tx.categoryId] = (byCategory[tx.categoryId] ?? 0) + amount;
     }
 
-    if (category?.excludeFromBudget) continue;
+    if (category) {
+      count(category, amount);
+      continue;
+    }
     if (amount > 0) income += amount;
     if (amount < 0) expense += Math.abs(amount);
   }
@@ -89,7 +98,8 @@ export function summarizeMonth(
     month,
     income: round2(income),
     expense: round2(expense),
-    leftover: round2(income - expense),
+    saved: round2(saved),
+    leftover: round2(income - expense - saved),
     uncategorized,
     cashOnHand: 0,
     bankBalance: null,

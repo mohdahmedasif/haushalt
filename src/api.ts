@@ -13,6 +13,16 @@ import type {
   Transaction,
 } from "./types";
 import type { Forecast } from "./lib/forecast";
+
+export type CategoryPatch = {
+  budget?: number;
+  name?: string;
+  showInReport?: boolean;
+  group?: string;
+  kind?: "expense" | "savings";
+};
+
+export type NewCategory = { name: string; kind: "expense" | "income" | "savings"; group?: string; budget?: number };
 import type { AskAnswer } from "./lib/ask";
 import type { DetectedContract } from "./lib/contracts";
 
@@ -82,7 +92,7 @@ export const api = {
     request<{ ok: boolean }>("/api/v1/profile", { method: "DELETE", body: JSON.stringify({ pin }) }),
   summary: (month: string) => request<MonthSummary>(`/api/v1/summary?month=${month}`),
   categories: () => request<Category[]>("/api/v1/categories"),
-  patchCategory: (id: string, patch: { budget?: number; name?: string; showInReport?: boolean }) =>
+  patchCategory: (id: string, patch: CategoryPatch) =>
     request<Category>(`/api/v1/categories/${id}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
@@ -92,7 +102,7 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify(moveTo ? { moveTo } : {}),
     }),
-  addCategory: (body: { name: string; kind: "expense" | "income"; budget?: number }) =>
+  addCategory: (body: NewCategory) =>
     request<Category>("/api/v1/categories", {
       method: "POST",
       body: JSON.stringify(body),

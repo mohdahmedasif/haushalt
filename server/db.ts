@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { SEED_CATEGORIES } from "../src/data/categories.ts";
+import { SEED_CATEGORIES, defaultGroup } from "../src/data/categories.ts";
 import { SEED_PEOPLE } from "../src/data/people.ts";
 import { SEED_RULES } from "../src/data/rules.ts";
 import { accountFeeMonth, feeSpreadStart, matchPerson, spreadMonthsForCategory } from "../src/lib/categorize.ts";
@@ -220,6 +220,21 @@ function initLedger(): void {
     )`);
   ensureColumn("gold_lots", "pieces", "TEXT");
   addedShowInReport = ensureColumn("categories", "show_in_report", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn("categories", "category_group", "TEXT NOT NULL DEFAULT ''");
+}
+
+/** Investments and savings were expenses; they now have their own kind. Fill in missing groups. */
+function migrateCategoryKindsAndGroups(): void {
+  db.exec(`UPDATE categories SET kind = 'savings' WHERE id IN ('investment', 'savings') AND kind = 'expense'`);
+  const missing = db.prepare("SELECT id, kind FROM categories WHERE category_group = ''").all() as {
+    id: string;
+    kind: Category["kind"];
+  }[];
+  const update = db.prepare("UPDATE categories SET category_group = ? WHERE id = ?");
+  for (const row of missing) {
+    const seed = SEED_CATEGORIES.find((c) => c.id === row.id);
+    update.run(seed?.group ?? defaultGroup(row.kind), row.id);
+  }
 }
 
 function ensureColumn(table: string, name: string, spec: string): boolean {
@@ -247,8 +262,8 @@ export function seedIfEmpty(): void {
   }
 
   const insertCat = db.prepare(
-    `INSERT INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report, category_group)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   for (const c of SEED_CATEGORIES) {
     insertCat.run(
@@ -260,6 +275,7 @@ export function seedIfEmpty(): void {
       c.sort,
       c.excludeFromBudget ? 1 : 0,
       c.showInReport ? 1 : 0,
+      c.group,
     );
   }
 
@@ -287,8 +303,8 @@ export function seedIfEmpty(): void {
 /** Add any seed categories missing from an existing DB. */
 export function ensureSeedCategories(): void {
   const insertCat = db.prepare(
-    `INSERT OR IGNORE INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report, category_group)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   for (const c of SEED_CATEGORIES) {
     insertCat.run(
@@ -300,6 +316,7 @@ export function ensureSeedCategories(): void {
       c.sort,
       c.excludeFromBudget ? 1 : 0,
       c.showInReport ? 1 : 0,
+      c.group,
     );
   }
   const rename = db.prepare("UPDATE categories SET name=? WHERE id=? AND name=?");
@@ -316,6 +333,7 @@ export function ensureSeedCategories(): void {
   }
   migrateZakatToDonation();
   removeCashUnclassified();
+  migrateCategoryKindsAndGroups();
   if (addedShowInReport) backfillShowInReport();
 }
 
@@ -344,6 +362,7 @@ function migrateZakatToDonation(): void {
       id: "donation",
       name: "Donation",
       kind: "expense",
+      group: "Family",
       budget: Number(zakat.budget),
       color: "#b7791f",
       sort: 250,
@@ -440,12 +459,40 @@ export function listCategories(): Category[] {
     id: String(r.id),
     name: String(r.name),
     kind: r.kind as Category["kind"],
+    group: String(r.category_group || "") || defaultGroup(r.kind as Category["kind"]),
     budget: Number(r.budget),
     color: String(r.color),
     sort: Number(r.sort),
     excludeFromBudget: Boolean(r.exclude_from_budget),
     showInReport: Boolean(r.show_in_report),
   }));
+}
+
+/** Latest booking date per category, counting split parts. */
+export function categoryLastUsed(): Map<string, string> {
+  const rows = db
+    .prepare("SELECT category_id, splits, value_date, booking_date FROM transactions")
+    .all() as { category_id: string | null; splits: string; value_date: string; booking_date: string }[];
+  const latest = new Map<string, string>();
+  const note = (id: string | null | undefined, date: string) => {
+    if (!id || !date) return;
+    const current = latest.get(id);
+    if (!current || date > current) latest.set(id, date);
+  };
+  for (const row of rows) {
+    const date = row.value_date || row.booking_date;
+    note(row.category_id, date);
+    if (row.splits && row.splits !== "[]") {
+      for (const line of parseJson(row.splits) as { categoryId?: string }[]) note(line?.categoryId, date);
+    }
+  }
+  for (const row of db.prepare("SELECT category_id, date FROM cash_movements").all() as {
+    category_id: string | null;
+    date: string;
+  }[]) {
+    note(row.category_id, row.date);
+  }
+  return latest;
 }
 
 export function listRules(): CategoryRule[] {
@@ -937,8 +984,8 @@ export function deleteRule(id: string): boolean {
 
 export function insertCategory(category: Category): void {
   db.prepare(
-    `INSERT INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report, category_group)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     category.id,
     category.name,
@@ -948,26 +995,42 @@ export function insertCategory(category: Category): void {
     category.sort,
     category.excludeFromBudget ? 1 : 0,
     category.showInReport ? 1 : 0,
+    category.group || defaultGroup(category.kind),
   );
 }
 
-export function updateCategory(
-  id: string,
-  patch: { budget?: number; name?: string; showInReport?: boolean },
-): Category | undefined {
+export type CategoryPatch = {
+  budget?: number;
+  name?: string;
+  showInReport?: boolean;
+  group?: string;
+  /** Only between "expense" and "savings". */
+  kind?: Category["kind"];
+};
+
+export function updateCategory(id: string, patch: CategoryPatch): Category | undefined {
   const current = listCategories().find((c) => c.id === id);
   if (!current) return undefined;
+  const swappable = new Set(["expense", "savings"]);
+  const kind =
+    patch.kind && patch.kind !== current.kind && swappable.has(patch.kind) && swappable.has(current.kind)
+      ? patch.kind
+      : current.kind;
   const next = {
     ...current,
     budget: patch.budget !== undefined ? patch.budget : current.budget,
     name: patch.name !== undefined ? patch.name : current.name,
     showInReport: patch.showInReport !== undefined ? patch.showInReport : current.showInReport,
+    group: patch.group !== undefined ? patch.group.trim() : current.group,
+    kind,
   };
-  if (!next.name.trim()) return undefined;
-  db.prepare("UPDATE categories SET budget=?, name=?, show_in_report=? WHERE id=?").run(
+  if (!next.name.trim() || !next.group) return undefined;
+  db.prepare("UPDATE categories SET budget=?, name=?, show_in_report=?, category_group=?, kind=? WHERE id=?").run(
     next.budget,
     next.name.trim(),
     next.showInReport ? 1 : 0,
+    next.group,
+    next.kind,
     id,
   );
   return listCategories().find((c) => c.id === id);

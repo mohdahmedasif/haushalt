@@ -25,8 +25,7 @@ export function ReportPage({
     [year, transactions, categories],
   );
   const currentKey = currentMonth();
-  const expenses = sheet.rows.filter((r) => r.kind === "expense");
-  const incomes = sheet.rows.filter((r) => r.kind === "income");
+  const totalSavings = sheet.rows.find((r) => r.kind === "total-savings");
   const totalExpense = sheet.rows.find((r) => r.kind === "total-expense");
   const totalIncome = sheet.rows.find((r) => r.kind === "total-income");
   const grand = sheet.rows.find((r) => r.kind === "grand");
@@ -66,7 +65,7 @@ export function ReportPage({
             <Money value={grand?.total ?? 0} />
           </div>
           <div className="stat-caption">
-            Income minus expenses in {year}
+            Income minus expenses{totalSavings ? " and savings" : ""} in {year}
             {grand ? ` · planned ${formatSheetNumber(grand.budget)}` : ""}
           </div>
         </div>
@@ -75,7 +74,13 @@ export function ReportPage({
           value={<span style={{ color: "var(--negative)" }}>{formatSheetNumber(totalExpense?.total ?? 0)}</span>}
           caption="All expense categories"
         />
-        <StatCard label="Income" value={<Money value={totalIncome?.total ?? 0} />} caption="All income categories" />
+        <StatCard
+          label="Income"
+          value={<Money value={totalIncome?.total ?? 0} />}
+          caption={
+            totalSavings ? `All income categories · ${formatSheetNumber(totalSavings.total)} put into savings` : "All income categories"
+          }
+        />
       </div>
 
       <div className="sheet-wrap">
@@ -94,17 +99,13 @@ export function ReportPage({
             </tr>
           </thead>
           <tbody>
-            <SectionRow label="Expenses" />
-            {expenses.map((row) => (
-              <SheetRow key={row.id} row={row} sheet={sheet} currentKey={currentKey} />
-            ))}
-            {totalExpense && <SheetRow row={totalExpense} sheet={sheet} currentKey={currentKey} />}
-            <SectionRow label="Income" />
-            {incomes.map((row) => (
-              <SheetRow key={row.id} row={row} sheet={sheet} currentKey={currentKey} />
-            ))}
-            {totalIncome && <SheetRow row={totalIncome} sheet={sheet} currentKey={currentKey} />}
-            {grand && <SheetRow row={grand} sheet={sheet} currentKey={currentKey} />}
+            {sheet.rows.map((row) =>
+              row.kind === "section" ? (
+                <SectionRow key={row.id} label={row.label} />
+              ) : (
+                <SheetRow key={row.id} row={row} sheet={sheet} currentKey={currentKey} />
+              ),
+            )}
           </tbody>
         </table>
       </div>
@@ -151,7 +152,8 @@ function SheetRow({
 }
 
 function rowClass(row: YearSheetRow): string {
-  if (row.kind === "total-expense" || row.kind === "total-income") return "sheet-total";
+  if (row.kind === "total-expense" || row.kind === "total-income" || row.kind === "total-savings") return "sheet-total";
+  if (row.kind === "subtotal") return "sheet-total sheet-subtotal";
   if (row.kind === "grand") return "sheet-grand";
   if (row.kind === "income") return "sheet-income";
   return "sheet-expense";

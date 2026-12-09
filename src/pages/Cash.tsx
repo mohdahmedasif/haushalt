@@ -36,7 +36,7 @@ export function CashPage({
   onPatch?: (id: string, body: { amount: number; date: string; categoryId: string; note: string }) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
 }) {
-  const expenses = categories.filter((c) => c.kind === "expense");
+  const expenses = categories.filter((c) => c.kind === "expense" || c.kind === "savings");
   const inCategories = categories.filter((c) => c.kind === "income" || c.id === "loan_in");
   const [type, setType] = useState<"out" | "in" | "bank">("out");
   const [amount, setAmount] = useState(Math.min(400, balance || 400));

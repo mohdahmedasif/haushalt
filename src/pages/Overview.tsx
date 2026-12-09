@@ -116,7 +116,9 @@ export function OverviewPage({
         <StatCard
           label="This month leftover"
           value={<Money value={summary.leftover} />}
-          caption={`In ${formatEur(summary.income)} · out ${formatEur(summary.expense)}`}
+          caption={`In ${formatEur(summary.income)} · out ${formatEur(summary.expense)}${
+            summary.saved ? ` · saved ${formatEur(summary.saved)}` : ""
+          }`}
         />
         <StatCard
           label="Needs a category"
@@ -155,7 +157,7 @@ export function OverviewPage({
       <div className="page-hero split-row">
         <SectionCard title="Leftover · last 6 months">
           <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-            Income minus expenses{today === month ? " · this month is still open" : ""}.
+            Income minus expenses and savings{today === month ? " · this month is still open" : ""}.
           </Typography.Paragraph>
           <TrendChart data={trend} />
         </SectionCard>

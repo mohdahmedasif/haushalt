@@ -8,7 +8,28 @@ import { Money } from "../ui/Money";
 import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { CategoryTag } from "../ui/CategoryTag";
+import { CATEGORY_GROUPS, compareCategories, defaultGroup } from "../data/categories";
+import type { CategoryPatch, NewCategory } from "../api";
 import type { Category, CategoryRule, Transaction } from "../types";
+
+type GroupBlock = { group: string; rows: Category[] };
+
+/** Budgeted categories (no transfers), grouped in display order. */
+function groupBlocks(categories: Category[]): GroupBlock[] {
+  const blocks: GroupBlock[] = [];
+  for (const c of [...categories].filter((cat) => cat.kind !== "transfer").sort(compareCategories)) {
+    const last = blocks[blocks.length - 1];
+    if (last && last.group === c.group) last.rows.push(c);
+    else blocks.push({ group: c.group, rows: [c] });
+  }
+  return blocks;
+}
+
+function groupNames(categories: Category[]): string[] {
+  const names = new Set<string>(CATEGORY_GROUPS);
+  for (const c of categories) names.add(c.group);
+  return [...names];
+}
 
 export function BudgetsPage({
   month,
@@ -23,8 +44,8 @@ export function BudgetsPage({
   categories: Category[];
   transactions: Transaction[];
   rules?: CategoryRule[];
-  onSave: (id: string, patch: { budget?: number; name?: string; showInReport?: boolean }) => Promise<void>;
-  onAdd: (body: { name: string; kind: "expense" | "income"; budget: number }) => Promise<void>;
+  onSave: (id: string, patch: CategoryPatch) => Promise<void>;
+  onAdd: (body: NewCategory) => Promise<void>;
   onDelete: (id: string, moveTo?: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -33,13 +54,16 @@ export function BudgetsPage({
   const summary = summarizeMonth(month, transactions, categories);
   const expenses = categories.filter((c) => c.kind === "expense");
   const incomes = categories.filter((c) => c.kind === "income");
+  const savings = categories.filter((c) => c.kind === "savings");
+  const blocks = groupBlocks(categories);
   const dirty = categories.filter((c) => {
     const next = parseAmount(draft[c.id] ?? String(c.budget));
     return next !== c.budget;
   });
   const expenseCap = expenses.reduce((sum, c) => sum + planned(c, draft), 0);
   const incomeCap = incomes.reduce((sum, c) => sum + planned(c, draft), 0);
-  const leftover = round2(incomeCap - expenseCap);
+  const savingsCap = savings.reduce((sum, c) => sum + planned(c, draft), 0);
+  const leftover = round2(incomeCap - expenseCap - savingsCap);
   const editing = categories.find((c) => c.id === editId) ?? null;
 
   async function saveAll() {
@@ -64,45 +88,34 @@ export function BudgetsPage({
           <div className="stat-value hero">
             <Money value={leftover} />
           </div>
-          <div className="stat-caption">Income targets minus expense caps</div>
+          <div className="stat-caption">
+            Income targets minus expense caps{savingsCap > 0 ? ` and ${formatEur(savingsCap)} to put aside` : ""}
+          </div>
         </div>
         <StatCard label="Expense caps" value={<Money value={expenseCap} absolute />} caption="What you plan to spend" />
         <StatCard label="Income targets" value={<Money value={incomeCap} />} caption="What you expect in" />
       </div>
 
-      <Section
-        title="Expenses"
-        rows={expenses}
-        draft={draft}
-        summary={summary}
-        onDraft={(id, value) => setDraft((d) => ({ ...d, [id]: value }))}
-        onSave={async (id) => {
-          await onSave(id, { budget: parseAmount(draft[id] ?? "0") });
-          setDraft((d) => {
-            const next = { ...d };
-            delete next[id];
-            return next;
-          });
-        }}
-        onEdit={setEditId}
-      />
-      <Section
-        title="Income"
-        rows={incomes}
-        draft={draft}
-        summary={summary}
-        onDraft={(id, value) => setDraft((d) => ({ ...d, [id]: value }))}
-        onSave={async (id) => {
-          await onSave(id, { budget: parseAmount(draft[id] ?? "0") });
-          setDraft((d) => {
-            const next = { ...d };
-            delete next[id];
-            return next;
-          });
-        }}
-        onEdit={setEditId}
-      />
-      <AddCategory onAdd={onAdd} />
+      {blocks.map((block) => (
+        <Section
+          key={block.group}
+          title={block.group}
+          rows={block.rows}
+          draft={draft}
+          summary={summary}
+          onDraft={(id, value) => setDraft((d) => ({ ...d, [id]: value }))}
+          onSave={async (id) => {
+            await onSave(id, { budget: parseAmount(draft[id] ?? "0") });
+            setDraft((d) => {
+              const next = { ...d };
+              delete next[id];
+              return next;
+            });
+          }}
+          onEdit={setEditId}
+        />
+      ))}
+      <AddCategory groups={groupNames(categories)} onAdd={onAdd} />
 
       <Drawer
         title={<span className="booking-drawer-title">{editing?.name ?? "Category"}</span>}
@@ -165,13 +178,17 @@ function Section({
 }) {
   const withCap = rows.filter((c) => planned(c, draft) > 0 || Math.abs(summary.byCategory[c.id] ?? 0) > 0);
   const unused = rows.filter((c) => !withCap.includes(c));
+  const cap = rows.reduce((sum, c) => sum + planned(c, draft), 0);
+  const used = rows.reduce((sum, c) => sum + spentAmount(c, summary.byCategory[c.id] ?? 0), 0);
+  const verb = rows.every((c) => c.kind === "income") ? "received" : rows.every((c) => c.kind === "savings") ? "put aside" : "spent";
 
   return (
     <SectionCard
       title={title}
       extra={
-        <Typography.Text type="secondary">
-          {withCap.length} with a budget or spend
+        <Typography.Text type="secondary" className="cat-group-subtotal">
+          {formatEur(used)} {verb}
+          {cap > 0 ? ` of ${formatEur(cap)}` : ""} · {rows.length} categor{rows.length === 1 ? "y" : "ies"}
         </Typography.Text>
       }
     >
@@ -190,8 +207,8 @@ function Section({
       </div>
       {unused.length > 0 && (
         <>
-          <Typography.Title level={5} style={{ marginTop: 20 }}>
-            No budget set
+          <Typography.Title level={5} style={{ marginTop: withCap.length ? 20 : 0 }}>
+            No budget or spend this month
           </Typography.Title>
           <div className="budget-grid">
             {unused.map((category) => (
@@ -265,7 +282,8 @@ function BudgetCard({
             status={overBudget ? "exception" : aboveTarget ? "success" : "normal"}
           />
           <Typography.Text type={overBudget ? "danger" : "secondary"}>
-            {formatEur(spent)} {isIncome ? "received this month" : "spent this month"}
+            {formatEur(spent)}{" "}
+            {isIncome ? "received this month" : category.kind === "savings" ? "put aside this month" : "spent this month"}
           </Typography.Text>
         </div>
       )}
@@ -286,11 +304,13 @@ function CategoryEditor({
   categories: Category[];
   transactions: Transaction[];
   rules: CategoryRule[];
-  onSave: (patch: { budget?: number; name?: string; showInReport?: boolean }) => Promise<void>;
+  onSave: (patch: CategoryPatch) => Promise<void>;
   onDelete: (moveTo?: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState(category.name);
+  const [group, setGroup] = useState(category.group);
+  const [kind, setKind] = useState(category.kind);
   const [budget, setBudget] = useState(category.budget);
   const [showInReport, setShowInReport] = useState(category.showInReport);
   const [moveTo, setMoveTo] = useState<string | undefined>();
@@ -314,8 +334,10 @@ function CategoryEditor({
     setBusy(true);
     setError("");
     try {
-      const patch: { budget?: number; name?: string; showInReport?: boolean } = {};
+      const patch: CategoryPatch = {};
       if (trimmed !== category.name) patch.name = trimmed;
+      if (group !== category.group) patch.group = group;
+      if (kind !== category.kind && (kind === "expense" || kind === "savings")) patch.kind = kind;
       if (budget !== category.budget) patch.budget = budget;
       if (showInReport !== category.showInReport) patch.showInReport = showInReport;
       if (Object.keys(patch).length) await onSave(patch);
@@ -347,6 +369,29 @@ function CategoryEditor({
       <section className="booking-panel">
         <label className="booking-label">Name</label>
         <Input value={name} onChange={(e) => setName(e.target.value)} />
+
+        <label className="booking-label">Group</label>
+        <Select
+          value={group}
+          onChange={setGroup}
+          options={groupNames(categories).map((g) => ({ value: g, label: g }))}
+          style={{ width: "100%" }}
+        />
+
+        {category.kind === "expense" || category.kind === "savings" ? (
+          <>
+            <label className="booking-label">Counts as</label>
+            <Select
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: "expense", label: "Spending" },
+                { value: "savings", label: "Savings · not counted as spending" },
+              ]}
+              style={{ width: "100%" }}
+            />
+          </>
+        ) : null}
 
         <label className="booking-label">Monthly budget</label>
         <InputNumber
@@ -422,12 +467,15 @@ function CategoryEditor({
 }
 
 function AddCategory({
+  groups,
   onAdd,
 }: {
-  onAdd: (body: { name: string; kind: "expense" | "income"; budget: number }) => Promise<void>;
+  groups: string[];
+  onAdd: (body: NewCategory) => Promise<void>;
 }) {
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<"expense" | "income">("expense");
+  const [kind, setKind] = useState<NewCategory["kind"]>("expense");
+  const [group, setGroup] = useState<string | undefined>(undefined);
   const [budget, setBudget] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -442,7 +490,13 @@ function AddCategory({
           options={[
             { value: "expense", label: "Expense" },
             { value: "income", label: "Income" },
+            { value: "savings", label: "Savings" },
           ]}
+        />
+        <Select
+          value={group ?? defaultGroup(kind)}
+          onChange={setGroup}
+          options={groups.map((g) => ({ value: g, label: g }))}
         />
         <InputNumber prefix="€" value={budget} onChange={(v) => setBudget(Number(v || 0))} style={{ width: "100%" }} />
         <Button
@@ -452,7 +506,7 @@ function AddCategory({
           onClick={() => {
             setBusy(true);
             setError("");
-            void onAdd({ name: name.trim(), kind, budget })
+            void onAdd({ name: name.trim(), kind, budget, group: group ?? defaultGroup(kind) })
               .then(() => {
                 setName("");
                 setBudget(0);
