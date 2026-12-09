@@ -7,6 +7,7 @@ export type ViewId =
   | "cash"
   | "gold"
   | "transactions"
+  | "people"
   | "import"
   | "budgets"
   | "rules"
@@ -81,6 +82,8 @@ export interface SplitLine {
   categoryId: string;
   amount: number;
   note?: string;
+  /** Money Lent parts: who owes this part. */
+  personId?: string | null;
 }
 
 export interface Transaction {

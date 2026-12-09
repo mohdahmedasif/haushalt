@@ -3,6 +3,7 @@ import type { ViewId } from "./types";
 export const PATHS: Record<ViewId, string> = {
   overview: "/",
   transactions: "/transactions",
+  people: "/people",
   cash: "/cash",
   gold: "/gold",
   budgets: "/budgets",

@@ -91,7 +91,15 @@ export function TransactionsPage({
   const [amountMinText, setAmountMinText] = useState(params.get("amin") ?? "");
   const [amountMaxText, setAmountMaxText] = useState(params.get("amax") ?? "");
   const [hideExcluded, setHideExcluded] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenIdState] = useState<string | null>(params.get("open"));
+  function setOpenId(id: string | null) {
+    setOpenIdState(id);
+    if (!id && params.has("open")) {
+      const nextParams = new URLSearchParams(params);
+      nextParams.delete("open");
+      setParams(nextParams, { replace: true });
+    }
+  }
   const amountMin = tryParseAmount(amountMinText);
   const amountMax = tryParseAmount(amountMaxText);
 

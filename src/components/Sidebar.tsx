@@ -7,6 +7,7 @@ import {
   PieChartOutlined,
   SettingOutlined,
   SwapOutlined,
+  TeamOutlined,
   TableOutlined,
   UnorderedListOutlined,
   UploadOutlined,
@@ -28,6 +29,7 @@ const ITEMS = [
     label: "Money in & out",
     children: [
       { key: PATHS.transactions, icon: <UnorderedListOutlined />, label: "Bookings" },
+      { key: PATHS.people, icon: <TeamOutlined />, label: "People" },
       { key: PATHS.cash, icon: <WalletOutlined />, label: "Cash" },
       { key: PATHS.gold, icon: <GoldOutlined />, label: "Gold" },
     ],

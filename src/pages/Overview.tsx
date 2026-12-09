@@ -15,13 +15,15 @@ import { buildForecast } from "../lib/forecast";
 import { buildInsights } from "../lib/insights";
 import { withMonth } from "../hooks/useMonth";
 import type { DetectedContract } from "../lib/contracts";
-import type { CashMovement, Category, GoldLot, Transaction } from "../types";
+import type { CashMovement, Category, GoldLot, Person, Transaction } from "../types";
 import { formatGrams, goldTotals } from "../lib/gold";
+import { buildLending } from "../lib/lending";
 
 export function OverviewPage({
   month,
   transactions,
   categories,
+  people = [],
   cashOnHand,
   cashMovements,
   goldLots = [],
@@ -32,6 +34,7 @@ export function OverviewPage({
   month: string;
   transactions: Transaction[];
   categories: Category[];
+  people?: Person[];
   cashOnHand: number;
   cashMovements: CashMovement[];
   goldLots?: GoldLot[];
@@ -54,6 +57,11 @@ export function OverviewPage({
   const hasCashSpend = cashMovements.some((m) => m.type === "cash_out" && m.month === month);
   const needCashSpend = hasAtm && !hasCashSpend;
   const gold = goldTotals(goldLots);
+  const owed = useMemo(
+    () => buildLending(people, transactions).filter((row) => row.outstanding > 0.005),
+    [people, transactions],
+  );
+  const owedTotal = owed.reduce((sum, row) => sum + row.outstanding, 0);
   const today = currentMonth();
   const trend = monthsBetween(addMonths(month, -5), month).map((m) => ({
     label: formatMonth(m).replace(/ \d{4}$/, "").slice(0, 3),
@@ -125,6 +133,12 @@ export function OverviewPage({
               : "ATM in, cash spend out"
           }
           onClick={() => navigate(withMonth("/cash", month))}
+        />
+        <StatCard
+          label="Owed to you"
+          value={<Money value={owedTotal} />}
+          caption={owed.length ? `${owed.length} ${owed.length === 1 ? "person" : "people"} · see who` : "Nobody owes you money"}
+          onClick={() => navigate(withMonth("/people", month))}
         />
         <StatCard
           label="Gold"

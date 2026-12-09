@@ -8,15 +8,23 @@ import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { EmptyState } from "../ui/EmptyState";
 import { BackupCard } from "../ui/BackupCard";
-import type { ImportBatch, ImportPreviewRow } from "../types";
+import { findImportGap } from "../lib/importGap";
+import type { ImportBatch, ImportPreviewRow, Transaction } from "../types";
 
 export function ImportPage({
   imports,
+  ledger = [],
+  issueCount = 0,
+  onOpenIssues,
   onPreview,
   onCommit,
   onRestored,
 }: {
   imports: ImportBatch[];
+  ledger?: Transaction[];
+  /** Lending and reimbursement problems in the ledger, shown after an import. */
+  issueCount?: number;
+  onOpenIssues?: () => void;
   onPreview: (fileName: string, csvText: string) => Promise<ImportPreviewRow[]>;
   onCommit: (fileName: string, csvText: string, includeSoft: boolean) => Promise<ImportBatch>;
   onRestored: () => Promise<void>;
@@ -59,6 +67,7 @@ export function ImportPage({
     }
   }
 
+  const gap = preview ? findImportGap(preview, ledger) : null;
   const counts = preview
     ? {
         new: preview.filter((p) => p.status === "new").length,
@@ -79,6 +88,29 @@ export function ImportPage({
           className="import-result"
           type={result.startsWith("Added") ? "success" : "error"}
           message={result}
+        />
+      )}
+
+      {result.startsWith("Added") && issueCount > 0 && onOpenIssues && (
+        <Alert
+          className="import-result"
+          type="info"
+          message={`${issueCount} lending or reimbursement item${issueCount === 1 ? " needs" : "s need"} attention`}
+          action={
+            <Button size="small" onClick={onOpenIssues}>
+              Review
+            </Button>
+          }
+        />
+      )}
+
+      {gap && (
+        <Alert
+          className="import-result"
+          type="warning"
+          showIcon
+          message="This file may leave a gap"
+          description={`It starts on ${formatDay(gap.fileStarts)}, but your last import ended on ${formatDay(gap.lastImported)}. Bookings made in between are in neither file. Export a longer date range from your bank, starting on or before ${formatDay(gap.lastImported)}.`}
         />
       )}
 

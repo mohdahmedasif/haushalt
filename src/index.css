@@ -1966,3 +1966,69 @@ body,
   flex: 1 1 240px;
   margin: 0;
 }
+
+/* People page */
+.people-actions {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.people-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.people-timeline li + li {
+  border-top: 1px dashed var(--border);
+}
+
+.people-timeline button {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 64px 76px minmax(0, 1fr) 110px 150px;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.people-timeline button:hover,
+.people-timeline button:focus-visible {
+  background: var(--primary-soft);
+}
+
+.people-line-what {
+  color: var(--muted);
+}
+
+.people-line-purpose {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-line-running {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.people-timeline .money {
+  text-align: right;
+}
+
+/* Category groups */
+.cat-group-row td {
+  background: var(--canvas);
+  font-weight: 600;
+}
+
+.cat-group-subtotal {
+  color: var(--muted);
+  font-weight: 500;
+}

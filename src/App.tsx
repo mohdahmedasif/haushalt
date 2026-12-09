@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { Alert, Spin, Typography } from "antd";
 import { api } from "./api";
 import { AppShell } from "./components/AppShell";
@@ -24,6 +24,8 @@ import { ContractsPage } from "./pages/Contracts";
 import { ReportPage } from "./pages/Report";
 import { SetupWizard } from "./pages/SetupWizard";
 import { SettingsPage } from "./pages/Settings";
+import { PeoplePage } from "./pages/People";
+import { findLedgerIssues } from "./lib/health";
 import type { DetectedContract } from "./lib/contracts";
 
 export function App() {
@@ -45,6 +47,7 @@ export function App() {
   const [contractProvider, setContractProvider] = useState("local-pattern-model");
   const [contractsBusy, setContractsBusy] = useState(false);
   const { month, setMonth } = useMonth();
+  const navigate = useNavigate();
 
   const reload = useCallback(async () => {
     const [tx, cats, ppl, rls, imps, cash, account, contracts, gold] = await Promise.all([
@@ -122,6 +125,7 @@ export function App() {
               month={month}
               transactions={transactions}
               categories={categories}
+              people={people}
               cashOnHand={cashBalance}
               cashMovements={cashMovements}
               goldLots={goldLots}
@@ -200,10 +204,27 @@ export function App() {
           }
         />
         <Route
+          path="/people"
+          element={
+            <PeoplePage
+              month={month}
+              transactions={transactions}
+              people={people}
+              onPatch={async (id, patch) => {
+                await api.patchTransaction(id, patch);
+                await reload();
+              }}
+            />
+          }
+        />
+        <Route
           path="/import"
           element={
             <ImportPage
               imports={imports}
+              ledger={transactions}
+              issueCount={findLedgerIssues(transactions, people).length}
+              onOpenIssues={() => navigate(withMonth("/people", month))}
               onPreview={api.previewImport}
               onCommit={async (fileName, csvText, includeSoft) => {
                 const batch = await api.commitImport(fileName, csvText, includeSoft);
