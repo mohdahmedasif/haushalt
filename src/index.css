@@ -2216,3 +2216,11 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+.mb-open-link {
+  align-self: flex-start;
+  padding: 0;
+  height: auto;
+  font-size: 12px;
+  color: var(--muted);
+}

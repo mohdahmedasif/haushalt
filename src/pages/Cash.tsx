@@ -98,8 +98,8 @@ export function CashPage({
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="Old ATM cash may still be in the wallet"
-          description={`${formatEur(balance)} came from ${fillMonths.size} ATM month${fillMonths.size === 1 ? "" : "s"}, but spend is only booked for ${lumpMonths.size}. If that cash is already gone, record it below.`}
+          message={`The app thinks you have ${formatEur(balance)} in cash. Is that right?`}
+          description={`You withdrew cash in ${fillMonths.size} months but only told the app what you spent it on in ${lumpMonths.size}. If the cash is gone, add a Spend below for what it went on.`}
         />
       )}
 

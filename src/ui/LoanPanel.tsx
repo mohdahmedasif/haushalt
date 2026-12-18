@@ -303,6 +303,7 @@ function LinkToOrigin({
   onPatch: Patch;
 }) {
   const [originId, setOriginId] = useState<string | undefined>(undefined);
+  const [open, setOpen] = useState(false);
   const selectedId = openHits.some((hit) => hit.origin.id === originId) ? originId : undefined;
   const partly = paybackLinks(tx).length > 0;
   // Open loans to whoever sent this money: one payment can settle several of them.
@@ -328,6 +329,16 @@ function LinkToOrigin({
         })),
     }))
     .filter((group) => group.options.length);
+
+  // Most money coming in pays nothing back: keep this to a small link until asked,
+  // unless it is already partly linked or the sender has open loans.
+  if (!open && !partly && !senderLoans.length) {
+    return (
+      <Button type="link" size="small" className="mb-open-link" onClick={() => setOpen(true)}>
+        Pays back a loan or refund?
+      </Button>
+    );
+  }
 
   return (
     <section className="booking-panel mb-panel">
