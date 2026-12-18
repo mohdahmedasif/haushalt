@@ -1556,9 +1556,10 @@ body,
 
 /* ---------- Year sheet ---------- */
 
+/* The page scrolls, not the table; it only scrolls sideways on narrow screens. */
 .sheet-wrap {
-  max-height: calc(100vh - 260px);
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
