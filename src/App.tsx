@@ -25,6 +25,7 @@ import { ReportPage } from "./pages/Report";
 import { SetupWizard } from "./pages/SetupWizard";
 import { SettingsPage } from "./pages/Settings";
 import { PeoplePage } from "./pages/People";
+import { RefundsPage } from "./pages/Refunds";
 import { findLedgerIssues } from "./lib/health";
 import type { DetectedContract } from "./lib/contracts";
 
@@ -216,9 +217,25 @@ export function App() {
                 await api.patchTransaction(id, patch);
                 await reload();
               }}
+              actions={{
+                onAdd: async (name) => {
+                  const person = await api.addPerson({ name });
+                  await reload();
+                  return person;
+                },
+                onUpdate: async (id, patch) => {
+                  await api.updatePerson(id, patch);
+                  await reload();
+                },
+                onDelete: async (id, moveTo) => {
+                  await api.deletePerson(id, moveTo);
+                  await reload();
+                },
+              }}
             />
           }
         />
+        <Route path="/refunds" element={<RefundsPage month={month} transactions={transactions} />} />
         <Route
           path="/import"
           element={

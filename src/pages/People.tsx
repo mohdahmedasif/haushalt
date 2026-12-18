@@ -7,10 +7,11 @@ import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { EmptyState } from "../ui/EmptyState";
 import { formatDayShort } from "../lib/dates";
-import { allLoanOrigins, buildLending, loanOriginStatus, originKind, type LendingRow } from "../lib/lending";
+import { buildLending, type LendingRow } from "../lib/lending";
 import { findLedgerIssues, type LedgerIssue } from "../lib/health";
 import { withMonth } from "../hooks/useMonth";
 import type { Person, Transaction } from "../types";
+import { ManagePeople, type PeopleActions } from "./PeopleManage";
 
 const ISSUE_LABEL: Record<LedgerIssue["kind"], string> = {
   unlinked: "Not linked",
@@ -24,34 +25,22 @@ export function PeoplePage({
   transactions,
   people,
   onPatch,
+  actions,
 }: {
   month: string;
   transactions: Transaction[];
   people: Person[];
   onPatch: (id: string, patch: Partial<Transaction>) => Promise<void>;
+  actions: Omit<PeopleActions, "onPatch">;
 }) {
   const navigate = useNavigate();
   const [showSettled, setShowSettled] = useState(false);
-  const [showRefunds, setShowRefunds] = useState(false);
 
   const lending = useMemo(() => buildLending(people, transactions), [people, transactions]);
   const issues = useMemo(() => findLedgerIssues(transactions, people), [transactions, people]);
-  const refunds = useMemo(
-    () =>
-      allLoanOrigins(transactions)
-        .filter((tx) => originKind(tx) === "back")
-        .map((tx) => loanOriginStatus(tx, transactions))
-        .filter((status) => showRefunds || !status.settled)
-        .sort((a, b) =>
-          (b.origin.valueDate || b.origin.bookingDate).localeCompare(a.origin.valueDate || a.origin.bookingDate),
-        ),
-    [transactions, showRefunds],
-  );
-
   const open = lending.filter((row) => row.outstanding > 0.005);
   const shown = showSettled ? lending : open;
   const owed = open.reduce((sum, row) => sum + row.outstanding, 0);
-  const expected = refunds.filter((s) => !s.settled).reduce((sum, s) => sum + s.outstanding, 0);
 
   function openBooking(id: string) {
     navigate(withMonth("/transactions", month, { open: id }));
@@ -59,11 +48,11 @@ export function PeoplePage({
 
   return (
     <>
-      <PageHeader title="People">Who owes you money, and what is still coming back · across every month</PageHeader>
+      <PageHeader title="People">Who owes you money · across every month</PageHeader>
 
       <div className="stats-grid">
         <StatCard label="Owed to you" value={<Money value={owed} />} caption={`${open.length} ${open.length === 1 ? "person" : "people"}`} />
-        <StatCard label="Expected refunds" value={<Money value={expected} />} caption="Shops, employers and others" />
+        <StatCard label="People" value={people.filter((p) => p.role !== "self").length} caption="Add, rename or link below" />
         <StatCard
           label="Needs attention"
           value={issues.length}
@@ -163,57 +152,8 @@ export function PeoplePage({
         />
       </SectionCard>
 
-      <SectionCard
-        title="Expected refunds"
-        padded={false}
-        extra={
-          <label className="tx-hide-excluded">
-            <Switch size="small" checked={showRefunds} onChange={setShowRefunds} />
-            Show closed
-          </label>
-        }
-      >
-        <Table
-          size="middle"
-          rowKey={(status) => status.origin.id}
-          dataSource={refunds}
-          pagination={refunds.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
-          onRow={(status) => ({ onClick: () => openBooking(status.origin.id), className: "tx-row" })}
-          locale={{
-            emptyText: (
-              <EmptyState
-                title="Nothing waiting to come back"
-                body="Turn on Expected refund on a booking that a shop, your employer or someone else pays back."
-              />
-            ),
-          }}
-          columns={[
-            {
-              title: "Date",
-              width: 88,
-              render: (_, status) => formatDayShort(status.origin.valueDate || status.origin.bookingDate),
-            },
-            {
-              title: "Booking",
-              render: (_, status) => (
-                <div>
-                  <div className="tx-payee">{status.origin.counterparty || status.origin.bookingText}</div>
-                  {status.origin.purpose ? <div className="tx-purpose">{status.origin.purpose}</div> : null}
-                </div>
-              ),
-            },
-            { title: "Expected", align: "right", width: 120, render: (_, status) => <Money value={status.lent} /> },
-            { title: "Received", align: "right", width: 120, render: (_, status) => <Money value={status.repaid} /> },
-            {
-              title: "Open",
-              align: "right",
-              width: 120,
-              render: (_, status) =>
-                status.settled ? <span className="tx-muted">Closed</span> : <Money value={status.outstanding} />,
-            },
-          ]}
-        />
-      </SectionCard>
+      <ManagePeople people={people} transactions={transactions} actions={{ ...actions, onPatch }} />
+
     </>
   );
 }

@@ -109,6 +109,13 @@ export const api = {
   people: () => request<Person[]>("/api/v1/people"),
   addPerson: (body: { name: string; iban?: string }) =>
     request<Person>("/api/v1/people", { method: "POST", body: JSON.stringify(body) }),
+  updatePerson: (id: string, body: Partial<Pick<Person, "name" | "aliases" | "ibans" | "notes">>) =>
+    request<Person>(`/api/v1/people/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deletePerson: (id: string, moveTo?: string) =>
+    request<{ ok: boolean; people: Person[] }>(`/api/v1/people/${id}`, {
+      method: "DELETE",
+      body: JSON.stringify(moveTo ? { moveTo } : {}),
+    }),
   rules: () => request<CategoryRule[]>("/api/v1/rules"),
   addRule: (rule: Partial<CategoryRule>) =>
     request<CategoryRule>("/api/v1/rules", { method: "POST", body: JSON.stringify(rule) }),

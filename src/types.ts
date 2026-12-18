@@ -9,6 +9,7 @@ export type ViewId =
   | "gold"
   | "transactions"
   | "people"
+  | "refunds"
   | "import"
   | "budgets"
   | "rules"

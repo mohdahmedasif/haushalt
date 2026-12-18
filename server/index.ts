@@ -53,6 +53,8 @@ import {
   listGoldLots,
   insertImport,
   findOrCreateBorrower,
+  updatePerson,
+  deletePerson,
   insertRule,
   deleteRule,
   insertTransaction,
@@ -489,6 +491,47 @@ app.post("/api/v1/people", (req, res) => {
   }
   const person = findOrCreateBorrower(name, iban);
   res.status(201).json(person);
+});
+
+app.patch("/api/v1/people/:id", (req, res) => {
+  const body = req.body ?? {};
+  const list = (value: unknown, clean: (s: string) => string) =>
+    Array.isArray(value) ? [...new Set(value.map((v) => clean(String(v))).filter(Boolean))] : undefined;
+  const patch: Parameters<typeof updatePerson>[1] = {};
+  if ("name" in body) {
+    const name = String(body.name ?? "").trim();
+    if (!name) {
+      res.status(400).json({ error: "name is required" });
+      return;
+    }
+    patch.name = name;
+  }
+  const aliases = list(body.aliases, (s) => s.trim());
+  if (aliases) patch.aliases = aliases;
+  const ibans = list(body.ibans, (s) => s.replace(/\s/g, "").toUpperCase());
+  if (ibans) patch.ibans = ibans;
+  if ("notes" in body) patch.notes = String(body.notes ?? "");
+  const person = updatePerson(req.params.id, patch);
+  if (!person) {
+    res.status(404).json({ error: "Person not found" });
+    return;
+  }
+  res.json(person);
+});
+
+app.delete("/api/v1/people/:id", (req, res) => {
+  const people = listPeople();
+  if (!people.some((person) => person.id === req.params.id)) {
+    res.status(404).json({ error: "Person not found" });
+    return;
+  }
+  const moveTo = req.body?.moveTo ? String(req.body.moveTo) : null;
+  if (moveTo && (moveTo === req.params.id || !people.some((person) => person.id === moveTo))) {
+    res.status(400).json({ error: "Pick someone else to move the bookings to" });
+    return;
+  }
+  deletePerson(req.params.id, moveTo);
+  res.json({ ok: true, people: listPeople() });
 });
 
 app.get("/api/v1/rules", (_req, res) => {

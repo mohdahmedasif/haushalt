@@ -127,3 +127,22 @@ test("splitting part of a loan off as shopping lowers what is owed", async () =>
   const row = ((await call("GET", "/lending")).data as any[]).find((r) => r.person.id === sam.id);
   assert.equal(row.lent, 235);
 });
+
+test("people can be renamed, given other names, and deleted with their bookings moved", async () => {
+  const a = (await call("POST", "/people", { name: "Robin Example" })).data;
+  const b = (await call("POST", "/people", { name: "Kim Example" })).data;
+  const edited = await call("PATCH", `/people/${a.id}`, { name: "Robin E.", aliases: ["Robin E.", "Revolut Robin"], ibans: ["de00 0000 0000 0000 0000 00"] });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.data.name, "Robin E.");
+  assert.deepEqual(edited.data.ibans, ["DE00000000000000000000"]);
+  assert.equal((await call("PATCH", `/people/${a.id}`, { name: " " })).status, 400);
+
+  const res = await call("POST", "/cash/movements", { type: "out", amount: 40, date: "2026-04-03", categoryId: "loan_out", loanPersonId: a.id });
+  assert.equal(res.status, 201);
+  const removed = await call("DELETE", `/people/${a.id}`, { moveTo: b.id });
+  assert.equal(removed.status, 200);
+  assert.ok(!(removed.data.people as any[]).some((p) => p.id === a.id));
+  const moved = ((await call("GET", "/transactions")).data as any[]).find((t) => t.id === res.data.movement.transactionId);
+  assert.equal(moved.loanPersonId, b.id);
+  assert.equal((await call("DELETE", `/people/${a.id}`)).status, 404);
+});

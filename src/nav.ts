@@ -4,6 +4,7 @@ export const PATHS: Record<ViewId, string> = {
   overview: "/",
   transactions: "/transactions",
   people: "/people",
+  refunds: "/refunds",
   cash: "/cash",
   gold: "/gold",
   budgets: "/budgets",

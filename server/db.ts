@@ -572,6 +572,43 @@ export function insertPerson(person: Person): void {
   ).run(person.id, person.name, person.role, JSON.stringify(person.aliases), JSON.stringify(person.ibans), person.notes);
 }
 
+export function updatePerson(id: string, patch: Partial<Pick<Person, "name" | "aliases" | "ibans" | "notes">>): Person | null {
+  const current = listPeople().find((person) => person.id === id);
+  if (!current) return null;
+  const next = { ...current, ...patch };
+  db.prepare("UPDATE people SET name = ?, aliases = ?, ibans = ?, notes = ? WHERE id = ?").run(
+    next.name,
+    JSON.stringify(next.aliases),
+    JSON.stringify(next.ibans),
+    next.notes,
+    id,
+  );
+  return next;
+}
+
+/** Removes a person. Their bookings move to `moveTo`, or lose the person when there is none. */
+export function deletePerson(id: string, moveTo: string | null): void {
+  db.exec("BEGIN");
+  try {
+    db.prepare("UPDATE transactions SET loan_person_id = ? WHERE loan_person_id = ?").run(moveTo, id);
+    const rows = db
+      .prepare(`SELECT id, splits FROM transactions WHERE splits LIKE ?`)
+      .all(`%"personId":"${id}"%`) as { id: string; splits: string }[];
+    const update = db.prepare("UPDATE transactions SET splits = ? WHERE id = ?");
+    for (const row of rows) {
+      const lines = (JSON.parse(row.splits) as { personId?: string | null }[]).map((line) =>
+        line.personId === id ? { ...line, personId: moveTo } : line,
+      );
+      update.run(JSON.stringify(lines), row.id);
+    }
+    db.prepare("DELETE FROM people WHERE id = ?").run(id);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
 export function findOrCreateBorrower(name: string, iban = ""): Person {
   const people = listPeople();
   const matched = matchPerson({ counterparty: name, iban }, people);

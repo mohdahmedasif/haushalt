@@ -2224,3 +2224,36 @@ body,
   font-size: 12px;
   color: var(--muted);
 }
+
+/* People: add, edit and delete */
+.person-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.person-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.person-form .ant-select {
+  width: 100%;
+}
+
+.person-footer,
+.person-delete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.person-delete {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.person-delete .ant-select {
+  min-width: 140px;
+}
