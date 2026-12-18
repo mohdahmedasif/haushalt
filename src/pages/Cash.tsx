@@ -226,7 +226,7 @@ export function CashPage({
                   setCategoryId("other_income");
                   setNote((current) => (!current || current.startsWith("Cash ·") ? "Cash received" : current));
                 } else {
-                  setNote((current) => (!current || current.startsWith("Cash") ? "Cash to bank" : current));
+                  setNote((current) => (!current || current.startsWith("Cash") ? "Cash deposit" : current));
                   if (balance > 0) setAmount(Math.min(amount, balance) || balance);
                 }
               }}

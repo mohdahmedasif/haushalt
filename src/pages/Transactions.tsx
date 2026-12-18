@@ -289,7 +289,7 @@ export function TransactionsPage({
                 }
                 body={
                   mode === "lent"
-                    ? "Tag money you give a person as Money Lent. It stays here until what they pay back is linked."
+                    ? "Tag money you give a person as Lent Out. It stays here until what they pay back is linked."
                     : mode === "reimburse"
                       ? "Turn on Expected refund on a booking (e.g. a team dinner your company pays back). It stays here until the reimbursement is linked."
                       : mode === "uncat"
@@ -743,7 +743,7 @@ function SplitEditor({
     roundMoney(amounts.reduce((sum, n) => sum + n, 0)) === total;
 
   const hint = missingPerson && lines.every((line) => line.categoryId)
-    ? "Pick who you lent each Money Lent part to."
+    ? "Pick who you lent each Lent Out part to."
     : !canSave
     ? splitHint({ lines, amounts, rest, total, uniqueCats: uniqueCats.size + repeatableCount })
     : `${lines.length} parts · ${formatEur(total)}`;
@@ -965,7 +965,7 @@ function splitHint({
   uniqueCats: number;
 }): string {
   if (lines.some((line) => !line.categoryId)) return "Pick a category for each part.";
-  if (uniqueCats < lines.length) return "Each part needs a different category (Money Lent can repeat).";
+  if (uniqueCats < lines.length) return "Each part needs a different category (Lent Out can repeat).";
   if (rest < -0.005) return `Parts add up to more than ${formatEur(total)}.`;
   if (amounts.slice(0, -1).some((amount) => amount <= 0)) {
     return "Enter amounts for every part except the last.";

@@ -136,7 +136,7 @@ export function PeoplePage({
             emptyText: (
               <EmptyState
                 title={lending.length ? "Nobody owes you money" : "No money lent yet"}
-                body="Tag money you give a person as Money Lent, then link what they pay back."
+                body="Tag money you give a person as Lent Out, then link what they pay back."
               />
             ),
           }}

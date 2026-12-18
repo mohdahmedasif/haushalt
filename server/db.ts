@@ -365,7 +365,7 @@ export function ensureSeedCategories(): void {
     );
   }
   const rename = db.prepare("UPDATE categories SET name=? WHERE id=? AND name=?");
-  rename.run("Money Lent", "loan_out", "Money back (expected)");
+  rename.run("Lent Out", "loan_out", "Money back (expected)");
   for (const old of ["Money Returned", "Money back (received)"]) rename.run("Paid back", "loan_in", old);
   rename.run("Reimbursed", "reimbursement", "Reimbursement");
   db.prepare("DELETE FROM categories WHERE id = 'money_back'").run();
@@ -787,7 +787,7 @@ export function syncWalletForBankTransfer(tx: Transaction): void {
   const month = date.slice(0, 7);
   const type = wantsAtm ? "atm_in" : "bank_out";
   const categoryId = wantsAtm ? "to_cash" : "from_cash";
-  const note = wantsAtm ? tx.purpose || "ATM withdrawal" : tx.purpose || "Cash to bank";
+  const note = wantsAtm ? tx.purpose || "ATM withdrawal" : tx.purpose || "Cash deposit";
 
   if (linked) {
     db.prepare(
@@ -1216,7 +1216,7 @@ export function backfillLoanLinks(): void {
   }
 }
 
-/** Parts in the same category become one part. Money Lent parts stay apart (one per person). */
+/** Parts in the same category become one part. Lent Out parts stay apart (one per person). */
 export function mergeSplitParts(lines: SplitLine[]): SplitLine[] {
   const out: SplitLine[] = [];
   for (const line of lines) {

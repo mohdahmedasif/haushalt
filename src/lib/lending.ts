@@ -25,7 +25,7 @@ export interface LoanOriginStatus {
   installments: Transaction[];
 }
 
-/** Money Lent part of a booking — loans to a person are always paid back in full by default. */
+/** Lent Out part of a booking — loans to a person are always paid back in full by default. */
 export function loanShare(tx: Pick<Transaction, "amount" | "categoryId" | "splits">): number {
   if (tx.amount >= 0) return 0;
   if (tx.splits.length) {

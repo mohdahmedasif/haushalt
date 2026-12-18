@@ -31,6 +31,9 @@ export const RENAMED_CATEGORIES: { id: string; from: string; to: string }[] = [
   { id: "donation", from: "Donation", to: "Gifts & Donations" },
   { id: "miscellaneous", from: "Miscellaneous", to: "Other" },
   { id: "tax_return", from: "Tax Return", to: "Refunds & Returns" },
+  { id: "to_cash", from: "ATM to cash", to: "Cash Withdrawal" },
+  { id: "from_cash", from: "Cash to bank", to: "Cash Deposit" },
+  { id: "loan_out", from: "Money Lent", to: "Lent Out" },
 ];
 
 /** Taxonomy for brand-new DBs. Budgets start at 0 — live DB budgets are never overwritten. */
@@ -59,10 +62,10 @@ export const SEED_CATEGORIES: Category[] = [
   { id: "reimbursement", name: "Reimbursed", kind: "income", budget: 0, color: "#38a169", sort: 40, excludeFromBudget: false, showInReport: false },
   { id: "other_income", name: "Other Income", kind: "income", budget: 0, color: "#718096", sort: 50, excludeFromBudget: false, showInReport: false },
 
-  { id: "to_cash", name: "ATM to cash", kind: "transfer", budget: 0, color: "#c4a35a", sort: 5, excludeFromBudget: true, showInReport: false },
-  { id: "from_cash", name: "Cash to bank", kind: "transfer", budget: 0, color: "#b08968", sort: 6, excludeFromBudget: true, showInReport: false },
+  { id: "to_cash", name: "Cash Withdrawal", kind: "transfer", budget: 0, color: "#c4a35a", sort: 5, excludeFromBudget: true, showInReport: false },
+  { id: "from_cash", name: "Cash Deposit", kind: "transfer", budget: 0, color: "#b08968", sort: 6, excludeFromBudget: true, showInReport: false },
   { id: "internal", name: "Internal Transfer", kind: "transfer", budget: 0, color: "#a0aec0", sort: 10, excludeFromBudget: true, showInReport: false },
-  { id: "loan_out", name: "Money Lent", kind: "transfer", budget: 0, color: "#c05621", sort: 20, excludeFromBudget: true, showInReport: false },
+  { id: "loan_out", name: "Lent Out", kind: "transfer", budget: 0, color: "#c05621", sort: 20, excludeFromBudget: true, showInReport: false },
   { id: "loan_in", name: "Paid back", kind: "transfer", budget: 0, color: "#2f855a", sort: 30, excludeFromBudget: true, showInReport: false },
   { id: "ignore", name: "Ignore", kind: "transfer", budget: 0, color: "#cbd5e0", sort: 40, excludeFromBudget: true, showInReport: false },
 ];

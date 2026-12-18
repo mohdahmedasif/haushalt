@@ -85,7 +85,7 @@ export interface SplitLine {
   categoryId: string;
   amount: number;
   note?: string;
-  /** Money Lent parts: who owes this part. */
+  /** Lent Out parts: who owes this part. */
   personId?: string | null;
 }
 

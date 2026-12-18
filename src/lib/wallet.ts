@@ -7,7 +7,7 @@ export interface BankWalletMove {
 
 /**
  * How much of a bank booking moves cash in or out of the wallet.
- * An outgoing booking fills the wallet by its "ATM to cash" part; an incoming one
+ * An outgoing booking fills the wallet by its "Cash Withdrawal" part; an incoming one
  * empties it by its "Cash deposit" part. With splits, only the matching lines count.
  */
 export function bankWalletMove(

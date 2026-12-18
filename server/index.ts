@@ -826,7 +826,7 @@ app.post("/api/v1/cash/movements", (req, res) => {
     date,
     month,
     categoryId: type === "bank_out" ? "from_cash" : categoryId,
-    note: note || (type === "bank_out" ? "Cash to bank" : ""),
+    note: note || (type === "bank_out" ? "Cash deposit" : ""),
     transactionId,
     createdAt: now,
   };

@@ -29,6 +29,8 @@ function seedOldCategories() {
   insert.run("government", "Government Fee", 0);
   store.db.prepare("UPDATE categories SET budget = 60, name = 'Electricity Bill' WHERE id = 'electricity'").run();
   store.db.prepare("UPDATE categories SET name = 'My phone' WHERE id = 'mobile'").run();
+  store.db.prepare("UPDATE categories SET name = 'Money Lent' WHERE id = 'loan_out'").run();
+  store.db.prepare("UPDATE categories SET name = 'ATM to cash' WHERE id = 'to_cash'").run();
 }
 
 function addTx(id: string, amount: number, categoryId: string | null, splits: unknown[] = []) {
@@ -67,6 +69,8 @@ test("merging moves bookings, split parts, rules and budgets, then never runs ag
     assert.equal(electricity.budget, 100);
     assert.equal(cats.find((c) => c.id === "mobile")!.name, "My phone", "a name the user chose is kept");
     assert.equal(cats.find((c) => c.id === "taxation")!.name, "Taxes & Government");
+    assert.equal(cats.find((c) => c.id === "loan_out")!.name, "Lent Out");
+    assert.equal(cats.find((c) => c.id === "to_cash")!.name, "Cash Withdrawal");
 
     assert.equal(store.getTransaction("whole")!.categoryId, "electricity");
     const both = store.getTransaction("both")!;
