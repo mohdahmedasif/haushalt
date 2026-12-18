@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Select } from "antd";
-import { CATEGORY_GROUPS, SEED_CATEGORIES, compareCategories } from "../data/categories";
+import { SEED_CATEGORIES, compareCategories } from "../data/categories";
 import { addMonths, currentMonth } from "../lib/dates";
 import type { Category, CategoryKind } from "../types";
 
@@ -28,19 +28,9 @@ export function isDormant(category: Category, today = currentMonth()): boolean {
   return category.lastUsed.slice(0, 7) < addMonths(today, -UNUSED_AFTER_MONTHS);
 }
 
-/** Options grouped under their group heading, in display order. */
-export function groupedOptions(categories: Category[]) {
-  const sorted = [...categories].sort(compareCategories);
-  const groups: { label: string; options: { value: string; label: string }[] }[] = [];
-  for (const c of sorted) {
-    let group = groups[groups.length - 1];
-    if (!group || group.label !== c.group) {
-      group = { label: c.group, options: [] };
-      groups.push(group);
-    }
-    group.options.push({ value: c.id, label: c.name });
-  }
-  return groups;
+/** One flat list: spending, savings, income, then transfers. */
+export function categoryOptions(categories: Category[]) {
+  return [...categories].sort(compareCategories).map((c) => ({ value: c.id, label: c.name }));
 }
 
 export function CategorySelect({
@@ -66,7 +56,7 @@ export function CategorySelect({
   const visible = showAll ? fitting : fitting.filter((c) => !isDormant(c) || c.id === value);
   const hiddenCount = fitting.length - visible.length;
   const optionsFor = current && !visible.some((c) => c.id === current.id) ? [...visible, current] : visible;
-  const groups = groupedOptions(optionsFor);
+  const options = categoryOptions(optionsFor);
   const SHOW_ALL = "__show_all__";
 
   return (
@@ -87,7 +77,7 @@ export function CategorySelect({
       style={{ width: "100%" }}
       options={[
         { value: "", label: placeholder },
-        ...groups,
+        ...options,
         ...(hiddenCount > 0
           ? [{ value: SHOW_ALL, label: `Show ${hiddenCount} unused categor${hiddenCount === 1 ? "y" : "ies"}…` }]
           : []),
@@ -115,5 +105,3 @@ export function CategorySelect({
     />
   );
 }
-
-export { CATEGORY_GROUPS };

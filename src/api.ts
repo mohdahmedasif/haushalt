@@ -18,11 +18,10 @@ export type CategoryPatch = {
   budget?: number;
   name?: string;
   showInReport?: boolean;
-  group?: string;
   kind?: "expense" | "savings";
 };
 
-export type NewCategory = { name: string; kind: "expense" | "income" | "savings"; group?: string; budget?: number };
+export type NewCategory = { name: string; kind: "expense" | "income" | "savings"; budget?: number };
 import type { AskAnswer } from "./lib/ask";
 import type { DetectedContract } from "./lib/contracts";
 

@@ -58,8 +58,6 @@ export interface Category {
   id: string;
   name: string;
   kind: CategoryKind;
-  /** Heading it is listed under, e.g. "Home". See CATEGORY_GROUPS. */
-  group: string;
   budget: number;
   color: string;
   sort: number;

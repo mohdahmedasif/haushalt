@@ -8,28 +8,9 @@ import { Money } from "../ui/Money";
 import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { CategoryTag } from "../ui/CategoryTag";
-import { CATEGORY_GROUPS, compareCategories, defaultGroup } from "../data/categories";
+import { compareCategories } from "../data/categories";
 import type { CategoryPatch, NewCategory } from "../api";
 import type { Category, CategoryRule, Transaction } from "../types";
-
-type GroupBlock = { group: string; rows: Category[] };
-
-/** Budgeted categories (no transfers), grouped in display order. */
-function groupBlocks(categories: Category[]): GroupBlock[] {
-  const blocks: GroupBlock[] = [];
-  for (const c of [...categories].filter((cat) => cat.kind !== "transfer").sort(compareCategories)) {
-    const last = blocks[blocks.length - 1];
-    if (last && last.group === c.group) last.rows.push(c);
-    else blocks.push({ group: c.group, rows: [c] });
-  }
-  return blocks;
-}
-
-function groupNames(categories: Category[]): string[] {
-  const names = new Set<string>(CATEGORY_GROUPS);
-  for (const c of categories) names.add(c.group);
-  return [...names];
-}
 
 export function BudgetsPage({
   month,
@@ -55,7 +36,13 @@ export function BudgetsPage({
   const expenses = categories.filter((c) => c.kind === "expense");
   const incomes = categories.filter((c) => c.kind === "income");
   const savings = categories.filter((c) => c.kind === "savings");
-  const blocks = groupBlocks(categories);
+  const sections = [
+    { title: "Expenses", rows: expenses },
+    { title: "Savings", rows: savings },
+    { title: "Income", rows: incomes },
+  ]
+    .filter((section) => section.rows.length)
+    .map((section) => ({ ...section, rows: [...section.rows].sort(compareCategories) }));
   const dirty = categories.filter((c) => {
     const next = parseAmount(draft[c.id] ?? String(c.budget));
     return next !== c.budget;
@@ -96,11 +83,11 @@ export function BudgetsPage({
         <StatCard label="Income targets" value={<Money value={incomeCap} />} caption="What you expect in" />
       </div>
 
-      {blocks.map((block) => (
+      {sections.map((section) => (
         <Section
-          key={block.group}
-          title={block.group}
-          rows={block.rows}
+          key={section.title}
+          title={section.title}
+          rows={section.rows}
           draft={draft}
           summary={summary}
           onDraft={(id, value) => setDraft((d) => ({ ...d, [id]: value }))}
@@ -115,7 +102,7 @@ export function BudgetsPage({
           onEdit={setEditId}
         />
       ))}
-      <AddCategory groups={groupNames(categories)} onAdd={onAdd} />
+      <AddCategory onAdd={onAdd} />
 
       <Drawer
         title={<span className="booking-drawer-title">{editing?.name ?? "Category"}</span>}
@@ -186,7 +173,7 @@ function Section({
     <SectionCard
       title={title}
       extra={
-        <Typography.Text type="secondary" className="cat-group-subtotal">
+        <Typography.Text type="secondary" className="section-subtotal">
           {formatEur(used)} {verb}
           {cap > 0 ? ` of ${formatEur(cap)}` : ""} · {rows.length} categor{rows.length === 1 ? "y" : "ies"}
         </Typography.Text>
@@ -309,7 +296,6 @@ function CategoryEditor({
   onClose: () => void;
 }) {
   const [name, setName] = useState(category.name);
-  const [group, setGroup] = useState(category.group);
   const [kind, setKind] = useState(category.kind);
   const [budget, setBudget] = useState(category.budget);
   const [showInReport, setShowInReport] = useState(category.showInReport);
@@ -336,7 +322,6 @@ function CategoryEditor({
     try {
       const patch: CategoryPatch = {};
       if (trimmed !== category.name) patch.name = trimmed;
-      if (group !== category.group) patch.group = group;
       if (kind !== category.kind && (kind === "expense" || kind === "savings")) patch.kind = kind;
       if (budget !== category.budget) patch.budget = budget;
       if (showInReport !== category.showInReport) patch.showInReport = showInReport;
@@ -369,14 +354,6 @@ function CategoryEditor({
       <section className="booking-panel">
         <label className="booking-label">Name</label>
         <Input value={name} onChange={(e) => setName(e.target.value)} />
-
-        <label className="booking-label">Group</label>
-        <Select
-          value={group}
-          onChange={setGroup}
-          options={groupNames(categories).map((g) => ({ value: g, label: g }))}
-          style={{ width: "100%" }}
-        />
 
         {category.kind === "expense" || category.kind === "savings" ? (
           <>
@@ -467,15 +444,12 @@ function CategoryEditor({
 }
 
 function AddCategory({
-  groups,
   onAdd,
 }: {
-  groups: string[];
   onAdd: (body: NewCategory) => Promise<void>;
 }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<NewCategory["kind"]>("expense");
-  const [group, setGroup] = useState<string | undefined>(undefined);
   const [budget, setBudget] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -493,11 +467,6 @@ function AddCategory({
             { value: "savings", label: "Savings" },
           ]}
         />
-        <Select
-          value={group ?? defaultGroup(kind)}
-          onChange={setGroup}
-          options={groups.map((g) => ({ value: g, label: g }))}
-        />
         <InputNumber prefix="€" value={budget} onChange={(v) => setBudget(Number(v || 0))} style={{ width: "100%" }} />
         <Button
           type="primary"
@@ -506,7 +475,7 @@ function AddCategory({
           onClick={() => {
             setBusy(true);
             setError("");
-            void onAdd({ name: name.trim(), kind, budget, group: group ?? defaultGroup(kind) })
+            void onAdd({ name: name.trim(), kind, budget })
               .then(() => {
                 setName("");
                 setBudget(0);

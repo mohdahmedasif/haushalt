@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CATEGORY_GROUPS, SEED_CATEGORIES, compareCategories } from "../src/data/categories.ts";
+import { SEED_CATEGORIES, compareCategories } from "../src/data/categories.ts";
 import { summarizeMonth } from "../src/lib/summary.ts";
 import { buildYearSheet } from "../src/lib/report.ts";
 import { categoriesForAmount, isDormant } from "../src/ui/CategorySelect.tsx";
@@ -9,16 +9,10 @@ import { tx } from "./helpers.ts";
 
 const cats = SEED_CATEGORIES;
 
-test("every built-in category belongs to a known group", () => {
-  for (const c of cats) assert.ok((CATEGORY_GROUPS as readonly string[]).includes(c.group), c.id);
-});
-
-test("categories sort by group order first", () => {
-  const sorted = [...cats].sort(compareCategories).map((c) => c.group);
-  const firstIndex = (g: string) => sorted.indexOf(g);
-  assert.ok(firstIndex("Home") < firstIndex("Daily life"));
-  assert.ok(firstIndex("Savings") < firstIndex("Income"));
-  assert.ok(firstIndex("Income") < firstIndex("Not counted"));
+test("categories sort spending first, then savings, then income", () => {
+  const kinds = [...cats].sort(compareCategories).map((c) => c.kind);
+  assert.ok(kinds.lastIndexOf("expense") < kinds.indexOf("savings"));
+  assert.ok(kinds.lastIndexOf("savings") < kinds.indexOf("income"));
 });
 
 test("money put into savings is not spending, and leftover still adds up", () => {
@@ -51,7 +45,7 @@ test("a split part in a savings category counts as saved", () => {
   assert.equal(s.leftover, -100);
 });
 
-test("year sheet groups expenses, adds subtotals and a savings section", () => {
+test("year sheet has expense, savings and income sections and nets savings out", () => {
   const ledger = [
     tx({ amount: -800, categoryId: "rent", valueDate: "2026-02-03" }),
     tx({ amount: -60, categoryId: "electricity", valueDate: "2026-02-05" }),
@@ -60,9 +54,12 @@ test("year sheet groups expenses, adds subtotals and a savings section", () => {
   ];
   const sheet = buildYearSheet(2026, ledger, cats);
   const kinds = new Set(sheet.rows.map((r) => r.kind));
-  assert.ok(kinds.has("section") && kinds.has("subtotal") && kinds.has("total-savings"));
-  const home = sheet.rows.find((r) => r.id === "subtotal:Home");
-  assert.equal(home?.months[1], 860);
+  assert.ok(kinds.has("section") && kinds.has("total-savings"));
+  assert.deepEqual(
+    sheet.rows.filter((r) => r.kind === "section").map((r) => r.label),
+    ["Expenses", "Savings", "Income"],
+  );
+  assert.equal(sheet.rows.find((r) => r.kind === "total-expense")?.months[1], 860);
   const grand = sheet.rows.find((r) => r.kind === "grand");
   assert.equal(grand?.months[1], 3000 - 860 - 500);
 });

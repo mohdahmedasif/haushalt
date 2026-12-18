@@ -7,7 +7,6 @@ export type SheetRowKind =
   | "expense"
   | "savings"
   | "income"
-  | "subtotal"
   | "total-expense"
   | "total-savings"
   | "total-income"
@@ -48,16 +47,9 @@ export function buildYearSheet(
 
   const rows: YearSheetRow[] = [];
   let number = 0;
-  const expenseRows: YearSheetRow[] = [];
-  for (const [group, cats] of byGroup(expenses)) {
-    rows.push(sectionRow(group));
-    const groupRows = cats.map((cat) => categoryRow(cat, ++number, "expense", summaries, (raw) => -raw));
-    rows.push(...groupRows);
-    expenseRows.push(...groupRows);
-    if (groupRows.length > 1) rows.push(sumRows(`subtotal:${group}`, "subtotal", `${group} total`, groupRows));
-  }
+  const expenseRows = expenses.map((cat) => categoryRow(cat, ++number, "expense", summaries, (raw) => -raw));
   const totalExpense = sumRows("total-expense", "total-expense", "Total Expense", expenseRows);
-  rows.push(totalExpense);
+  rows.push(sectionRow("Expenses"), ...expenseRows, totalExpense);
 
   const savingsRows = savings.map((cat) => categoryRow(cat, ++number, "savings", summaries, (raw) => -raw));
   const totalSavings = sumRows("total-savings", "total-savings", "Total Savings", savingsRows);
@@ -78,16 +70,6 @@ export function buildYearSheet(
   });
 
   return { year, monthKeys, headers, rows };
-}
-
-function byGroup(categories: Category[]): [string, Category[]][] {
-  const groups: [string, Category[]][] = [];
-  for (const c of categories) {
-    const last = groups[groups.length - 1];
-    if (last && last[0] === c.group) last[1].push(c);
-    else groups.push([c.group, [c]]);
-  }
-  return groups;
 }
 
 function sectionRow(label: string): YearSheetRow {

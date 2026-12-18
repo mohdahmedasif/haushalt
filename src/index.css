@@ -2022,20 +2022,9 @@ body,
   text-align: right;
 }
 
-/* Category groups */
-.cat-group-row td {
-  background: var(--canvas);
-  font-weight: 600;
-}
-
-.cat-group-subtotal {
+.section-subtotal {
   color: var(--muted);
   font-weight: 500;
-}
-
-.sheet tr.sheet-subtotal td {
-  font-weight: 500;
-  color: var(--muted);
 }
 
 .split-line .split-person {

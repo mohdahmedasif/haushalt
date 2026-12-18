@@ -153,7 +153,6 @@ function SheetRow({
 
 function rowClass(row: YearSheetRow): string {
   if (row.kind === "total-expense" || row.kind === "total-income" || row.kind === "total-savings") return "sheet-total";
-  if (row.kind === "subtotal") return "sheet-total sheet-subtotal";
   if (row.kind === "grand") return "sheet-grand";
   if (row.kind === "income") return "sheet-income";
   return "sheet-expense";

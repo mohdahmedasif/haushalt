@@ -3,7 +3,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { accountFeeMonth, feeSpreadStart, learnRuleFrom, suggestCategory } from "../src/lib/categorize.ts";
-import { defaultGroup } from "../src/data/categories.ts";
 import { APP_NAME } from "../src/brand.ts";
 import { currentMonth, monthKey } from "../src/lib/dates.ts";
 import { parseBankCsv } from "../src/lib/parseSparkasse.ts";
@@ -397,7 +396,6 @@ app.post("/api/v1/categories", (req, res) => {
   const kind: CategoryKind =
     req.body?.kind === "income" ? "income" : req.body?.kind === "savings" ? "savings" : "expense";
   const budget = Number(req.body?.budget ?? 0);
-  const group = String(req.body?.group ?? "").trim() || defaultGroup(kind);
   if (!name) {
     res.status(400).json({ error: "name is required" });
     return;
@@ -415,7 +413,6 @@ app.post("/api/v1/categories", (req, res) => {
     id,
     name,
     kind,
-    group,
     budget,
     color: colors[existing.length % colors.length],
     sort,
@@ -446,14 +443,6 @@ app.patch("/api/v1/categories/:id", (req, res) => {
     patch.name = name;
   }
   if ("showInReport" in body) patch.showInReport = Boolean(body.showInReport);
-  if ("group" in body) {
-    const group = String(body.group ?? "").trim();
-    if (!group || group.length > 40) {
-      res.status(400).json({ error: "group must be 1 to 40 characters" });
-      return;
-    }
-    patch.group = group;
-  }
   if ("kind" in body) {
     if (body.kind !== "expense" && body.kind !== "savings") {
       res.status(400).json({ error: "kind can only switch between expense and savings" });
@@ -462,7 +451,7 @@ app.patch("/api/v1/categories/:id", (req, res) => {
     patch.kind = body.kind;
   }
   if (!Object.keys(patch).length) {
-    res.status(400).json({ error: "budget, name, showInReport, group or kind required" });
+    res.status(400).json({ error: "budget, name, showInReport or kind required" });
     return;
   }
   const updated = updateCategory(req.params.id, patch);

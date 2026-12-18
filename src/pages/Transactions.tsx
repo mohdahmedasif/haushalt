@@ -4,7 +4,7 @@ import { Button, Drawer, Flex, Input, InputNumber, Segmented, Select, Switch, Ta
 import { PageHeader } from "../ui/PageHeader";
 import { Money } from "../ui/Money";
 import { CategoryTag } from "../ui/CategoryTag";
-import { CategorySelect, categoriesForAmount, groupedOptions } from "../ui/CategorySelect";
+import { CategorySelect, categoriesForAmount, categoryOptions } from "../ui/CategorySelect";
 import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { EmptyState } from "../ui/EmptyState";
@@ -254,7 +254,7 @@ export function TransactionsPage({
             value={categoryFilter || undefined}
             onChange={(value) => setFilter({ category: value ?? "" })}
             style={{ minWidth: 180 }}
-            options={groupedOptions(categories)}
+            options={categoryOptions(categories)}
           />
           <label className="tx-hide-excluded">
             <Switch size="small" checked={hideExcluded} onChange={setHideExcluded} />
@@ -713,7 +713,7 @@ function SplitEditor({
   const personOptions = people.map((p) => ({ value: p.id, label: p.name }));
   const total = Math.abs(tx.amount);
   const splitCats = categoriesForAmount(categories, tx.amount);
-  const options = groupedOptions(splitCats);
+  const options = categoryOptions(splitCats);
   const [open, setOpen] = useState(tx.splits.length > 0);
   const [lines, setLines] = useState(() => initialSplitDraft(tx, splitCats));
 

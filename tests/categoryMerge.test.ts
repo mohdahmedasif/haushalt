@@ -21,8 +21,8 @@ after(() => {
 
 function seedOldCategories() {
   const insert = store.db.prepare(
-    `INSERT INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report, category_group)
-     VALUES (?, ?, 'expense', ?, '#000000', 1, 0, 1, '')`,
+    `INSERT INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report)
+     VALUES (?, ?, 'expense', ?, '#000000', 1, 0, 1)`,
   );
   insert.run("heating", "Heating Bill", 40);
   insert.run("radio", "Radio Tax", 20);
