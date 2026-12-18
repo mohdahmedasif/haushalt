@@ -104,3 +104,26 @@ test("cash lent to a person is owed back, and cash paid back settles their oldes
   );
   assert.equal((await call("GET", "/cash")).data.balance, 500 - 150 + 120);
 });
+
+test("splitting part of a loan off as shopping lowers what is owed", async () => {
+  const sam = (await call("POST", "/people", { name: "Sam Example" })).data;
+  const res = await call("POST", "/cash/movements", {
+    type: "out",
+    amount: 300,
+    date: "2026-04-01",
+    categoryId: "loan_out",
+    loanPersonId: sam.id,
+  });
+  assert.equal(res.status, 201);
+  const loan = ((await call("GET", "/transactions")).data as any[]).find((t) => t.id === res.data.movement.transactionId);
+  const patched = await call("PATCH", `/transactions/${loan.id}`, {
+    splits: [
+      { id: "a", categoryId: "shopping", amount: 65 },
+      { id: "b", categoryId: "loan_out", amount: 235, personId: sam.id },
+    ],
+    categoryId: null,
+  });
+  assert.equal(patched.status, 200, JSON.stringify(patched.data));
+  const row = ((await call("GET", "/lending")).data as any[]).find((r) => r.person.id === sam.id);
+  assert.equal(row.lent, 235);
+});

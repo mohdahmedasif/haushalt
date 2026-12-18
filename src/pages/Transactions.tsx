@@ -780,6 +780,7 @@ function SplitEditor({
         key: crypto.randomUUID(),
         categoryId: nextCat,
         amountText: "",
+        personId: nextCat === "loan_out" ? tx.loanPersonId : null,
       });
       return next;
     });
@@ -859,7 +860,13 @@ function SplitEditor({
               className="split-cat"
               value={line.categoryId || undefined}
               options={options}
-              onChange={(categoryId) => updateLine(line.key, { categoryId })}
+              popupMatchSelectWidth={false}
+              onChange={(categoryId) =>
+                updateLine(line.key, {
+                  categoryId,
+                  ...(categoryId === "loan_out" && !line.personId ? { personId: tx.loanPersonId } : {}),
+                })
+              }
               placeholder={`Part ${index + 1}`}
             />
             {line.categoryId === "loan_out" && people.length > 0 ? (
@@ -867,6 +874,7 @@ function SplitEditor({
                 showSearch
                 optionFilterProp="label"
                 className="split-person"
+                popupMatchSelectWidth={false}
                 value={line.personId || undefined}
                 options={personOptions}
                 onChange={(personId) => updateLine(line.key, { personId })}
@@ -964,9 +972,11 @@ function initialSplitDraft(tx: Transaction, splitCats: Category[]): SplitDraft[]
     splitCats.find((c) => c.id === "loan_out" && c.id !== first)?.id ||
     splitCats.find((c) => c.id !== first)?.id ||
     "";
+  // A booking already lent to someone keeps that person on its Lent Out part.
+  const person = (categoryId: string) => (categoryId === "loan_out" ? tx.loanPersonId : null);
   return [
-    { key: "a", categoryId: first, amountText: "" },
-    { key: "b", categoryId: second, amountText: "" },
+    { key: "a", categoryId: first, amountText: "", personId: person(first) },
+    { key: "b", categoryId: second, amountText: "", personId: person(second) },
   ];
 }
 

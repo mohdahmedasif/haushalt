@@ -1272,6 +1272,11 @@ function applyLoanSemantics(current: Transaction, patch: Partial<Transaction>): 
     if (!("reimburseAmount" in patch)) {
       if (nowLoan > 0 && wasLoan === 0) patch.reimburseAmount = nowLoan;
       else if (nowLoan === 0 && wasLoan > 0 && !hasPaybacks(current.id)) patch.reimburseAmount = 0;
+      // The lent part changed size (e.g. part of it turned out to be shopping): the loan follows,
+      // unless the amount owed was set by hand.
+      else if (nowLoan > 0 && wasLoan > 0 && Math.abs(nowLoan - wasLoan) > 0.005 && Math.abs(current.reimburseAmount - wasLoan) < 0.005) {
+        patch.reimburseAmount = nowLoan;
+      }
     } else if (nowLoan > 0 && (patch.reimburseAmount ?? 0) <= 0) {
       patch.reimburseAmount = nowLoan;
     }

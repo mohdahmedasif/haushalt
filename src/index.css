@@ -2076,8 +2076,10 @@ body,
   font-weight: 500;
 }
 
+/* Who a Lent Out part is for: its own line under the category and amount. */
 .split-line .split-person {
-  min-width: 130px;
+  order: 3;
+  flex: 1 1 100%;
 }
 
 .mb-spread {
