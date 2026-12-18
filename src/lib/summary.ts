@@ -46,6 +46,15 @@ export function summarizeMonth(
       saved -= share;
       return;
     }
+    // A refund in a spending category lowers spending; a payback of income lowers income.
+    if (category.kind === "expense") {
+      expense -= share;
+      return;
+    }
+    if (category.kind === "income") {
+      income += share;
+      return;
+    }
     if (share > 0) income += share;
     if (share < 0) expense += Math.abs(share);
   };

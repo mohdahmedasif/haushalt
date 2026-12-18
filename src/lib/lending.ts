@@ -242,6 +242,9 @@ export function matchingOpenOrigins(
 }
 
 /** All still-open lent bookings — for manually attaching a return. Matching names first. */
+/** How far apart a payback and the booking it pays back may be booked, when the payback comes first. */
+const EARLY_RETURN_DAYS = 30;
+
 export function openOriginsForAttach(
   row: Pick<Transaction, "counterparty" | "iban" | "id"> & Partial<Pick<Transaction, "valueDate" | "bookingDate">>,
   people: Person[] = [],
@@ -251,12 +254,14 @@ export function openOriginsForAttach(
 ): LoanOriginStatus[] {
   const matchingIds = new Set(matchingOpenOrigins(row, people, ledger).map((hit) => hit.origin.id));
   const rowDate = row.valueDate || row.bookingDate || "";
+  // Money sometimes comes back before the loan or purchase is booked: allow the same 30 days either way.
+  const latest = rowDate ? shiftDays(rowDate, EARLY_RETURN_DAYS) : "";
   return allLoanOrigins(ledger)
     .filter((origin) => origin.id !== row.id)
     .filter((origin) => !kind || originKind(origin) === kind)
     .filter((origin) => {
       const date = origin.valueDate || origin.bookingDate || "";
-      return !rowDate || !date || date <= rowDate;
+      return !latest || !date || date <= latest;
     })
     .map((origin) => loanOriginStatus(origin, ledger))
     .filter((status) => status.outstanding > 0.005 || (includeClosed && acceptsLateReimbursement(status)))
@@ -289,7 +294,6 @@ export function reimburseAfterLink(
 
 /** Incoming bookings you can attach as returns for this lent origin. */
 /** Money handed over to pass on can arrive before the payment it covers. */
-const EARLY_RETURN_DAYS = 30;
 
 export function candidateReturnBookings(origin: Transaction, ledger: Transaction[]): Transaction[] {
   const originDate = origin.valueDate || origin.bookingDate || "";

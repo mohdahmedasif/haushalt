@@ -82,3 +82,48 @@ export function monthsBetween(from: string, to: string): string[] {
 export function spreadMonthsFor(start: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => addMonths(start, i));
 }
+
+/** A span of days, both ends included (YYYY-MM-DD). */
+export interface DateRange {
+  from: string;
+  to: string;
+}
+
+export function monthStart(month: string): string {
+  return `${month}-01`;
+}
+
+export function monthEnd(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${month}-${String(last).padStart(2, "0")}`;
+}
+
+export function monthRange(month: string): DateRange {
+  return { from: monthStart(month), to: monthEnd(month) };
+}
+
+/** Whole calendar months from the first to the last day, or null when the range cuts into a month. */
+export function wholeMonths(range: DateRange): { from: string; to: string } | null {
+  const fromMonth = range.from.slice(0, 7);
+  const toMonth = range.to.slice(0, 7);
+  if (range.from !== monthStart(fromMonth) || range.to !== monthEnd(toMonth)) return null;
+  return { from: fromMonth, to: toMonth };
+}
+
+/** "December 2026", "Sep – Dec 2026" or "03 Nov – 15 Dec 2026". */
+export function formatRange(range: DateRange): string {
+  const months = wholeMonths(range);
+  if (months && months.from === months.to) return formatMonth(months.from);
+  if (months) {
+    const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const short = (m: string) => names[Number(m.slice(5, 7)) - 1];
+    const sameYear = months.from.slice(0, 4) === months.to.slice(0, 4);
+    return sameYear
+      ? `${short(months.from)} – ${short(months.to)} ${months.to.slice(0, 4)}`
+      : `${short(months.from)} ${months.from.slice(0, 4)} – ${short(months.to)} ${months.to.slice(0, 4)}`;
+  }
+  return range.from.slice(0, 4) === range.to.slice(0, 4)
+    ? `${formatDayShort(range.from)} – ${formatDay(range.to)}`
+    : `${formatDay(range.from)} – ${formatDay(range.to)}`;
+}

@@ -274,6 +274,14 @@ function OriginProgress({ status, isLoan }: { status: LoanOriginStatus; isLoan: 
         <span className="mb-of">
           {formatEur(status.repaid)} of {formatEur(base)} {isLoan ? "paid back" : "back"}
         </span>
+        <span className="mb-spacer" />
+        {status.repaid >= base - 0.004 ? (
+          <span className="mb-pill done">{isLoan ? "Fully paid back" : "Fully refunded"}</span>
+        ) : status.outstanding > 0.005 ? (
+          <span className="mb-pill open">{formatEur(status.outstanding)} to go</span>
+        ) : (
+          <span className="mb-pill closed">Closed</span>
+        )}
       </div>
     </div>
   );

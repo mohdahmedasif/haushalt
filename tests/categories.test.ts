@@ -77,3 +77,17 @@ test("pickers offer savings for both directions and hide dormant built-ins", () 
   assert.equal(isDormant(custom, "2026-12"), false);
   assert.equal(isDormant({ ...cats.find((c) => c.id === "ignore")!, lastUsed: null }, "2026-12"), false);
 });
+
+test("money in, tagged with a spending category, lowers that spending", () => {
+  const ledger = [
+    tx({ amount: -100, categoryId: "shopping", valueDate: "2026-05-02" }),
+    tx({ amount: 30, categoryId: "shopping", valueDate: "2026-05-09" }),
+    tx({ amount: 2000, categoryId: "salary", valueDate: "2026-05-25" }),
+  ];
+  const s = summarizeMonth("2026-05", ledger, cats);
+  assert.equal(s.expense, 70);
+  assert.equal(s.income, 2000);
+  assert.equal(s.byCategory.shopping, -70);
+  assert.equal(s.leftover, 1930);
+  assert.ok(categoriesForAmount(cats, 30).some((c) => c.id === "shopping"));
+});

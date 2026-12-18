@@ -46,7 +46,7 @@ export function App() {
   const [contractRows, setContractRows] = useState<DetectedContract[]>([]);
   const [contractProvider, setContractProvider] = useState("local-pattern-model");
   const [contractsBusy, setContractsBusy] = useState(false);
-  const { month, setMonth } = useMonth();
+  const { month, setMonth, range } = useMonth();
   const navigate = useNavigate();
 
   const reload = useCallback(async () => {
@@ -183,6 +183,7 @@ export function App() {
           element={
             <TransactionsPage
               month={month}
+              range={range}
               transactions={transactions}
               categories={categories}
               people={people}

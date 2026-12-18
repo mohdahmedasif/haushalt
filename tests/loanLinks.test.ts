@@ -125,3 +125,12 @@ test("each lent split part can belong to a different person", () => {
   assert.deepEqual([byName[sam.id].lent, byName[sam.id].outstanding], [30, 0]);
   assert.equal(findLedgerIssues([dinner], [alex, sam]).filter((i) => i.kind === "no-person").length, 0);
 });
+
+test("a payback booked before the loan can still be linked to it", async () => {
+  const { openOriginsForAttach } = await import("../src/lib/lending.ts");
+  const loan = lent("later", 50, "2026-12-05");
+  const early = tx({ id: "early", amount: 50, valueDate: "2026-11-30", counterparty: "Alex Example" });
+  const tooEarly = tx({ id: "too-early", amount: 50, valueDate: "2026-10-01", counterparty: "Alex Example" });
+  assert.ok(openOriginsForAttach(early, [alex], [loan, early]).some((s) => s.origin.id === "later"));
+  assert.ok(!openOriginsForAttach(tooEarly, [alex], [loan, tooEarly]).some((s) => s.origin.id === "later"));
+});

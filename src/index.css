@@ -753,6 +753,12 @@ body,
 .mb-head .ant-btn-link {
   padding: 0;
   height: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mb-head .ant-btn-link:hover {
+  color: var(--negative);
 }
 
 .mb-summary {
@@ -765,9 +771,24 @@ body,
   border-radius: 10px;
 }
 
+/* Under a linked booking: just the bar and a caption, no box of its own. */
 .mb-summary.compact {
-  padding: 10px 12px;
+  padding: 0;
   gap: 6px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.mb-linked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mb-origin .money {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .mb-figures {
@@ -2083,4 +2104,113 @@ body,
   margin-top: 10px;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* ---------- Home ---------- */
+.home-hero {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.hero-panel.clickable {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.hero-panel.clickable:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.home-budget-bar {
+  height: 8px;
+  margin-top: 14px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.home-budget-bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.home-budget-bar.over span {
+  background: var(--negative);
+}
+
+.home-todos {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-todo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-todo:first-child {
+  padding-top: 0;
+}
+
+.home-todo:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.home-spending {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-spend-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(60px, 1.3fr) 150px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.home-spend-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-spend-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.home-spend-amount .muted {
+  color: var(--muted);
+}
+
+.home-spend-row.over .budget-bar span {
+  background: var(--negative);
+}
+
+.home-spend-row.over .home-spend-amount {
+  color: var(--negative);
+}
+
+@media (max-width: 900px) {
+  .home-hero {
+    grid-template-columns: 1fr;
+  }
 }

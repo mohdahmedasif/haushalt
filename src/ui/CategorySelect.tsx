@@ -12,8 +12,9 @@ const UNUSED_AFTER_MONTHS = 6;
 export function categoriesForAmount(categories: Category[], amount?: number): Category[] {
   const pickable = categories.filter((c) => !LINK_ONLY.has(c.id));
   if (amount == null || amount === 0) return pickable;
+  // Money in can also be a refund of spending (Shopping, Travel…), which lowers that category.
   const allowed = new Set<CategoryKind>(
-    amount > 0 ? ["income", "savings", "transfer"] : ["expense", "savings", "transfer"],
+    amount > 0 ? ["income", "expense", "savings", "transfer"] : ["expense", "savings", "transfer"],
   );
   return pickable.filter((c) => allowed.has(c.kind));
 }
@@ -28,9 +29,13 @@ export function isDormant(category: Category, today = currentMonth()): boolean {
   return category.lastUsed.slice(0, 7) < addMonths(today, -UNUSED_AFTER_MONTHS);
 }
 
-/** One flat list: spending, savings, income, then transfers. */
-export function categoryOptions(categories: Category[]) {
-  return [...categories].sort(compareCategories).map((c) => ({ value: c.id, label: c.name }));
+/** One flat list: spending, savings, income, then transfers. For money in, income comes first. */
+export function categoryOptions(categories: Category[], incomeFirst = false) {
+  const sorted = [...categories].sort(compareCategories);
+  const ordered = incomeFirst
+    ? [...sorted.filter((c) => c.kind === "income"), ...sorted.filter((c) => c.kind !== "income")]
+    : sorted;
+  return ordered.map((c) => ({ value: c.id, label: c.name }));
 }
 
 export function CategorySelect({
@@ -56,7 +61,7 @@ export function CategorySelect({
   const visible = showAll ? fitting : fitting.filter((c) => !isDormant(c) || c.id === value);
   const hiddenCount = fitting.length - visible.length;
   const optionsFor = current && !visible.some((c) => c.id === current.id) ? [...visible, current] : visible;
-  const options = categoryOptions(optionsFor);
+  const options = categoryOptions(optionsFor, (amount ?? 0) > 0);
   const SHOW_ALL = "__show_all__";
 
   return (

@@ -9,7 +9,16 @@ import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { EmptyState } from "../ui/EmptyState";
 import { LoanPanel } from "../ui/LoanPanel";
-import { formatDay, formatDayShort, formatMonth, latestBookedMonth } from "../lib/dates";
+import {
+  formatDay,
+  formatDayShort,
+  formatMonth,
+  formatRange,
+  latestBookedMonth,
+  monthRange,
+  wholeMonths,
+  type DateRange,
+} from "../lib/dates";
 import { accountFeeMonth } from "../lib/categorize";
 import { runningBalanceById } from "../lib/runningBalance";
 import {
@@ -40,11 +49,17 @@ function isPendingOfKind(tx: Transaction, ledger: Transaction[], people: Person[
   return isOpenLoan(tx, ledger, kind) || isWaitingToAttach(tx, ledger, people, kind);
 }
 
-function bookedInMonth(tx: Transaction, month: string): boolean {
-  const feeMonth = accountFeeMonth(tx.valueDate || tx.bookingDate, tx.bookingText);
-  if (feeMonth) return feeMonth === month;
-  const value = (tx.valueDate || tx.bookingDate || "").slice(0, 7);
-  return value === month;
+/** Whole months follow the month a booking counts in (account fees belong to the month before). */
+function bookedInRange(tx: Transaction, range: DateRange): boolean {
+  const months = wholeMonths(range);
+  if (months) {
+    const month =
+      accountFeeMonth(tx.valueDate || tx.bookingDate, tx.bookingText) ??
+      (tx.valueDate || tx.bookingDate || "").slice(0, 7);
+    return month >= months.from && month <= months.to;
+  }
+  const day = tx.valueDate || tx.bookingDate || "";
+  return day >= range.from && day <= range.to;
 }
 
 function displayDate(tx: Transaction): string {
@@ -57,6 +72,7 @@ function displayDate(tx: Transaction): string {
 
 export function TransactionsPage({
   month,
+  range = monthRange(month),
   transactions,
   categories,
   people = [],
@@ -68,6 +84,7 @@ export function TransactionsPage({
   onMonthChange,
 }: {
   month: string;
+  range?: DateRange;
   transactions: Transaction[];
   categories: Category[];
   people?: Person[];
@@ -130,9 +147,11 @@ export function TransactionsPage({
   );
 
   const monthRows = useMemo(
-    () => transactions.filter((tx) => bookedInMonth(tx, month)),
-    [transactions, month],
+    () => transactions.filter((tx) => bookedInRange(tx, range)),
+    [transactions, range.from, range.to],
   );
+  const rangeLabel = formatRange(range);
+  const singleMonth = wholeMonths(range)?.from === wholeMonths(range)?.to && wholeMonths(range) !== null;
 
   const rows = useMemo(() => {
     const pendingKind = PENDING_KIND[mode];
@@ -169,7 +188,7 @@ export function TransactionsPage({
   const reimburseCount = transactions.filter((tx) => isPendingOfKind(tx, transactions, people, "back")).length;
   const shownIn = rows.filter((tx) => !tx.excluded && tx.amount > 0).reduce((sum, tx) => sum + tx.amount, 0);
   const shownOut = rows.filter((tx) => !tx.excluded && tx.amount < 0).reduce((sum, tx) => sum + tx.amount, 0);
-  const jumpMonth = monthRows.length === 0 ? latestBookedMonth(transactions) : null;
+  const jumpMonth = monthRows.length === 0 && singleMonth ? latestBookedMonth(transactions) : null;
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -198,7 +217,7 @@ export function TransactionsPage({
           ? `Lent to people · ${rows.length} still to be paid back or to link · across every month`
           : mode === "reimburse"
             ? `Expected refunds · ${rows.length} still open or to link · across every month`
-            : `${formatMonth(month)} · ${monthRows.length} booking${monthRows.length === 1 ? "" : "s"}${
+            : `${rangeLabel} · ${monthRows.length} booking${monthRows.length === 1 ? "" : "s"}${
               uncatCount ? ` · ${uncatCount} need a category` : " · all tagged"
             }`}
       </PageHeader>
@@ -284,7 +303,7 @@ export function TransactionsPage({
                       : mode === "reimburse"
                         ? "Nothing waiting to be reimbursed"
                         : jumpMonth
-                        ? `No bookings in ${formatMonth(month)}`
+                        ? `No bookings in ${rangeLabel}`
                         : "Nothing matches"
                 }
                 body={
@@ -293,12 +312,12 @@ export function TransactionsPage({
                     : mode === "reimburse"
                       ? "Turn on Expected refund on a booking (e.g. a team dinner your company pays back). It stays here until the reimbursement is linked."
                       : mode === "uncat"
-                      ? "Every booking this month already has a category. Switch to All to see them."
+                      ? `Every booking in ${rangeLabel} already has a category. Switch to All to see them.`
                       : jumpMonth
                         ? `Your ledger has bookings in ${formatMonth(jumpMonth)}. Lent and Expected refunds count across all months.`
                         : search || amountMin != null || amountMax != null
                           ? "Try a shorter search, or clear the amount and category filters."
-                          : "Import a CSV, or pick another month."
+                          : "Import a CSV, or pick other dates."
                 }
               />
             ),
@@ -318,7 +337,7 @@ export function TransactionsPage({
                   ? () => (
                       <div className="tx-table-footer">
                         <Button type="link" onClick={() => setFilter({ mode: "all" })}>
-                          Show all {monthRows.length} bookings this month
+                          Show all {monthRows.length} bookings in {rangeLabel}
                         </Button>
                       </div>
                     )
@@ -713,7 +732,7 @@ function SplitEditor({
   const personOptions = people.map((p) => ({ value: p.id, label: p.name }));
   const total = Math.abs(tx.amount);
   const splitCats = categoriesForAmount(categories, tx.amount);
-  const options = categoryOptions(splitCats);
+  const options = categoryOptions(splitCats, tx.amount > 0);
   const [open, setOpen] = useState(tx.splits.length > 0);
   const [lines, setLines] = useState(() => initialSplitDraft(tx, splitCats));
 

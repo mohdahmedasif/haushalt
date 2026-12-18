@@ -2,10 +2,11 @@ import { MenuOutlined } from "@ant-design/icons";
 import { Button, Drawer, Grid, Layout } from "antd";
 import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { formatMonth } from "../lib/dates";
+import { formatMonth, formatRange } from "../lib/dates";
 import { useMonth, withMonth } from "../hooks/useMonth";
 import { Sidebar } from "./Sidebar";
 import { MonthPicker } from "./MonthPicker";
+import { RangePicker } from "./RangePicker";
 import { APP_NAME } from "../brand";
 
 const { Sider, Content } = Layout;
@@ -16,7 +17,8 @@ export function AppShell() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { month, setMonth } = useMonth();
+  const { month, setMonth, range, setRange } = useMonth();
+  const bookings = location.pathname === "/transactions";
   const wide = location.pathname === "/year";
 
   function go(path: string) {
@@ -46,9 +48,15 @@ export function AppShell() {
                 <span className="app-header-month">{APP_NAME}</span>
               </>
             )}
-            {!isMobile && <span className="app-header-month">{formatMonth(month)}</span>}
+            {!isMobile && (
+              <span className="app-header-month">{bookings ? formatRange(range) : formatMonth(month)}</span>
+            )}
           </div>
-          <MonthPicker month={month} onChange={setMonth} />
+          {bookings ? (
+            <RangePicker range={range} onChange={setRange} />
+          ) : (
+            <MonthPicker month={month} onChange={setMonth} />
+          )}
         </header>
         <Content className="app-content">
           <div className={`app-content-inner${wide ? " wide" : ""}`}>
