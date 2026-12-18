@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Alert, Button, Drawer, Input, InputNumber, Progress, Select, Space, Switch, Typography } from "antd";
+import { Alert, Button, Drawer, Input, InputNumber, Select, Space, Switch, Typography } from "antd";
 import { formatEur } from "../lib/money";
 import { formatMonth } from "../lib/dates";
 import { summarizeMonth } from "../lib/summary";
@@ -66,7 +66,7 @@ export function BudgetsPage({
   return (
     <>
       <PageHeader title="Budgets">
-        Monthly caps for {formatMonth(month)}. Open a category to rename, delete, or toggle the year report.
+        Monthly caps for {formatMonth(month)}. Click a category to rename or delete it.
       </PageHeader>
 
       <div className="page-hero cols-3">
@@ -163,8 +163,6 @@ function Section({
   onSave: (id: string) => Promise<void>;
   onEdit: (id: string) => void;
 }) {
-  const withCap = rows.filter((c) => planned(c, draft) > 0 || Math.abs(summary.byCategory[c.id] ?? 0) > 0);
-  const unused = rows.filter((c) => !withCap.includes(c));
   const cap = rows.reduce((sum, c) => sum + planned(c, draft), 0);
   const used = rows.reduce((sum, c) => sum + spentAmount(c, summary.byCategory[c.id] ?? 0), 0);
   const verb = rows.every((c) => c.kind === "income") ? "received" : rows.every((c) => c.kind === "savings") ? "put aside" : "spent";
@@ -179,9 +177,9 @@ function Section({
         </Typography.Text>
       }
     >
-      <div className="budget-grid">
-        {withCap.map((category) => (
-          <BudgetCard
+      <div className="budget-list">
+        {rows.map((category) => (
+          <BudgetRow
             key={category.id}
             category={category}
             draft={draft}
@@ -192,31 +190,11 @@ function Section({
           />
         ))}
       </div>
-      {unused.length > 0 && (
-        <>
-          <Typography.Title level={5} style={{ marginTop: withCap.length ? 20 : 0 }}>
-            No budget or spend this month
-          </Typography.Title>
-          <div className="budget-grid">
-            {unused.map((category) => (
-              <BudgetCard
-                key={category.id}
-                category={category}
-                draft={draft}
-                spent={0}
-                onDraft={onDraft}
-                onSave={onSave}
-                onEdit={onEdit}
-              />
-            ))}
-          </div>
-        </>
-      )}
     </SectionCard>
   );
 }
 
-function BudgetCard({
+function BudgetRow({
   category,
   draft,
   spent,
@@ -236,44 +214,31 @@ function BudgetCard({
   const dirty = next !== category.budget;
   const ratio = next > 0 ? spent / next : spent > 0 ? 1 : 0;
   const isIncome = category.kind === "income";
-  const overBudget = !isIncome && ratio > 1;
-  const aboveTarget = isIncome && ratio > 1;
+  const overBudget = !isIncome && next > 0 && ratio > 1;
+  const percent = Math.min(100, Math.round(ratio * 100));
 
   return (
-    <div className={`budget-tile${dirty ? " dirty" : ""}${overBudget ? " over" : ""}`}>
-      <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 8 }}>
-        <button type="button" className="budget-name-btn" onClick={() => onEdit(category.id)}>
-          <CategoryTag name={category.name} color={category.color} />
-        </button>
-        {dirty && <Typography.Text type="secondary">was {formatEur(category.budget)}</Typography.Text>}
-      </Space>
+    <div className={`budget-row${dirty ? " dirty" : ""}${overBudget ? " over" : ""}`}>
+      <button type="button" className="budget-name-btn" onClick={() => onEdit(category.id)} title="Edit category">
+        <CategoryTag name={category.name} color={category.color} />
+        {!category.showInReport && <span className="budget-off">not on year report</span>}
+      </button>
+      <div className="budget-bar" title={next > 0 ? `${percent}%` : undefined}>
+        <span style={{ width: `${next > 0 || spent > 0 ? percent : 0}%` }} />
+      </div>
+      <span className={`budget-spent money${overBudget ? " over" : ""}`}>
+        {spent > 0 ? formatEur(spent) : "–"}
+      </span>
       <InputNumber
+        size="small"
         prefix="€"
+        className="budget-input"
         value={value}
-        style={{ width: "100%" }}
         onChange={(v) => onDraft(category.id, String(v ?? 0))}
         onBlur={() => {
           if (dirty) void onSave(category.id);
         }}
       />
-      <div className="budget-report-row">
-        <span>{category.showInReport ? "On year report" : "Off year report"}</span>
-        <Button type="link" size="small" onClick={() => onEdit(category.id)}>
-          Edit
-        </Button>
-      </div>
-      {spent > 0 && (
-        <div style={{ marginTop: 8 }}>
-          <Progress
-            percent={Math.min(100, Math.round(ratio * 100))}
-            status={overBudget ? "exception" : aboveTarget ? "success" : "normal"}
-          />
-          <Typography.Text type={overBudget ? "danger" : "secondary"}>
-            {formatEur(spent)}{" "}
-            {isIncome ? "received this month" : category.kind === "savings" ? "put aside this month" : "spent this month"}
-          </Typography.Text>
-        </div>
-      )}
     </div>
   );
 }

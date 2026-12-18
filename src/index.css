@@ -1339,36 +1339,63 @@ body,
   box-shadow: var(--shadow);
 }
 
-.budget-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.budget-tile {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 14px 16px;
-}
-
-.budget-tile.dirty {
-  border-color: var(--primary);
-}
-
-.budget-tile.over {
-  border-color: #e8c4c0;
-  background: #fdf7f6;
-}
-
-.budget-report-row {
+.budget-list {
   display: flex;
+  flex-direction: column;
+}
+
+.budget-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.4fr) minmax(80px, 2fr) 90px 120px;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 12px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.budget-row:last-child {
+  border-bottom: 0;
+}
+
+.budget-row.dirty {
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+
+.budget-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.budget-bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.budget-row.over .budget-bar span {
+  background: var(--negative);
+}
+
+.budget-spent {
+  text-align: right;
+  font-size: 13px;
   color: var(--muted);
-  font-size: 12px;
+}
+
+.budget-spent.over {
+  color: var(--negative);
+}
+
+.budget-input {
+  width: 100%;
+}
+
+.budget-off {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--muted);
 }
 
 .budget-name-btn {
@@ -1751,9 +1778,6 @@ body,
     grid-template-columns: 1fr 1fr;
   }
 
-  .budget-grid {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 
 @media (max-width: 600px) {
@@ -1776,8 +1800,12 @@ body,
     justify-self: end;
   }
 
-  .budget-grid {
-    grid-template-columns: 1fr;
+  .budget-row {
+    grid-template-columns: 1fr 70px 100px;
+  }
+
+  .budget-bar {
+    display: none;
   }
 }
 
@@ -2045,4 +2073,14 @@ body,
 
 .split-line {
   flex-wrap: wrap;
+}
+
+.budget-report-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
 }
