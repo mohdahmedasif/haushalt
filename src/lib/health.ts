@@ -42,7 +42,7 @@ export function findLedgerIssues(ledger: Transaction[], people: Person[]): Ledge
           date: day(tx),
           amount: rest,
           label: tx.counterparty || tx.bookingText || "Incoming",
-          detail: "Part of this payment is not linked to anything. Until it is, it counts as income",
+          detail: "Only part of this money is linked to what it pays back. Open it and link the rest, or it counts as income.",
         });
       }
       continue;
@@ -57,10 +57,10 @@ export function findLedgerIssues(ledger: Transaction[], people: Person[]): Ledge
         label: tx.counterparty || tx.bookingText || "Incoming",
         detail:
           tx.categoryId === "loan_in"
-            ? "Paid back, but not linked to the money you lent"
+            ? "You tagged this as paid back. Open it and pick which loan it pays back."
             : tx.categoryId === "reimbursement"
-              ? "Reimbursed, but not linked to the purchase. Until it is, it counts as income"
-              : "Looks like it pays back an open booking",
+              ? "You tagged this as a refund. Open it and pick the purchase it refunds, or change the category if it isn't one."
+              : "This might pay back something you lent or bought. Open it to link it, or ignore this.",
       });
     }
   }
@@ -90,7 +90,7 @@ export function findLedgerIssues(ledger: Transaction[], people: Person[]): Ledge
         date: day(tx),
         amount: tx.amount,
         label: tx.counterparty || tx.bookingText || "Split booking",
-        detail: "A lent part of this split has no person, so nobody owes it",
+        detail: "Part of this is Lent Out, but not to anyone. Open it and pick who you lent it to.",
       });
     }
   }

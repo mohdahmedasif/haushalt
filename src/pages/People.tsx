@@ -14,9 +14,9 @@ import type { Person, Transaction } from "../types";
 import { ManagePeople, type PeopleActions } from "./PeopleManage";
 
 const ISSUE_LABEL: Record<LedgerIssue["kind"], string> = {
-  unlinked: "Not linked",
-  "over-repaid": "Over-repaid",
-  "no-person": "No person",
+  unlinked: "What does it pay back?",
+  "over-repaid": "Paid back too much",
+  "no-person": "Lent to whom?",
   "stale-reimburse": "Leftover data",
 };
 
@@ -62,6 +62,9 @@ export function PeoplePage({
 
       {issues.length > 0 && (
         <SectionCard title="Needs attention" padded={false}>
+          <p className="mb-of" style={{ padding: "0 16px 8px" }}>
+            Each line is a booking the app can't sort out alone. Click Open, answer the question, and the line goes away.
+          </p>
           <Table<LedgerIssue>
             size="middle"
             rowKey={(issue) => `${issue.kind}:${issue.txId}`}
@@ -79,8 +82,8 @@ export function PeoplePage({
                 ),
               },
               {
-                title: "Problem",
-                width: 130,
+                title: "Question",
+                width: 190,
                 render: (_, issue) => <span className="tx-flag loan-wait">{ISSUE_LABEL[issue.kind]}</span>,
               },
               { title: "Amount", align: "right", width: 120, render: (_, issue) => <Money value={issue.amount} /> },
