@@ -112,7 +112,11 @@ export function linkedTotal(tx: Transaction): number {
 /** Part of an incoming payment not linked to anything yet. */
 export function unlinkedRest(tx: Transaction): number {
   if (tx.amount <= 0) return 0;
-  return round2(Math.max(0, tx.amount - linkedTotal(tx)));
+  // Split up, only the Paid back / Reimbursed parts need linking; the other parts are tagged already.
+  const base = tx.splits.length
+    ? tx.splits.filter((line) => PAYBACK_CATEGORIES.has(line.categoryId)).reduce((sum, line) => sum + Math.abs(line.amount), 0)
+    : tx.amount;
+  return round2(Math.max(0, base - linkedTotal(tx)));
 }
 
 export function isLinkedTo(tx: Transaction, originId: string): boolean {

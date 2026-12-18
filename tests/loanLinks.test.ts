@@ -134,3 +134,19 @@ test("a payback booked before the loan can still be linked to it", async () => {
   assert.ok(openOriginsForAttach(early, [alex], [loan, early]).some((s) => s.origin.id === "later"));
   assert.ok(!openOriginsForAttach(tooEarly, [alex], [loan, tooEarly]).some((s) => s.origin.id === "later"));
 });
+
+test("a payback split into a linked part and an Ignore part has nothing left to link", () => {
+  const tx = {
+    id: "in",
+    amount: 700,
+    excluded: false,
+    loanOriginId: "o",
+    loanLinks: [{ originId: "o", amount: 300 }],
+    splits: [
+      { id: "a", categoryId: "loan_in", amount: 300 },
+      { id: "b", categoryId: "ignore", amount: 400 },
+    ],
+  } as unknown as Transaction;
+  assert.equal(unlinkedRest(tx), 0);
+  assert.equal(unlinkedRest({ ...tx, splits: [] } as Transaction), 400);
+});
