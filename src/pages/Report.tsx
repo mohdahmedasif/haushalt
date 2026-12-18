@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { withMonth } from "../hooks/useMonth";
 import { Button, Flex, InputNumber } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { formatSheetNumber } from "../lib/money";
@@ -103,7 +105,7 @@ export function ReportPage({
               row.kind === "section" ? (
                 <SectionRow key={row.id} label={row.label} />
               ) : (
-                <SheetRow key={row.id} row={row} sheet={sheet} currentKey={currentKey} />
+                <SheetRow key={row.id} row={row} sheet={sheet} currentKey={currentKey} year={year} />
               ),
             )}
           </tbody>
@@ -131,22 +133,41 @@ function SheetRow({
   row,
   sheet,
   currentKey,
+  year,
 }: {
   row: YearSheetRow;
   sheet: { monthKeys: string[] };
   currentKey: string;
+  year: number;
 }) {
+  const navigate = useNavigate();
+  // Category rows open Bookings with that category, for the month or the whole year.
+  const isCategory = row.kind === "expense" || row.kind === "savings" || row.kind === "income";
+  const open = (month: string, extra: Record<string, string> = {}) =>
+    navigate(withMonth("/transactions", month, { category: row.id, ...extra }));
+  const clickable = (value: number) => isCategory && Math.abs(value) > 0.004;
   return (
     <tr className={rowClass(row)}>
       <td className="sticky-num">{row.number}</td>
       <td className="sticky-name">{row.label}</td>
       <td className="col-budget">{formatSheetNumber(row.budget)}</td>
       {row.months.map((value, i) => (
-        <td key={sheet.monthKeys[i]} className={cellClass(row, value, sheet.monthKeys[i], currentKey)}>
+        <td
+          key={sheet.monthKeys[i]}
+          className={`${cellClass(row, value, sheet.monthKeys[i], currentKey)}${clickable(value) ? " sheet-link" : ""}`}
+          title={clickable(value) ? `Show ${row.label} bookings` : undefined}
+          onClick={clickable(value) ? () => open(sheet.monthKeys[i]) : undefined}
+        >
           {formatSheetNumber(value)}
         </td>
       ))}
-      <td className={`col-total ${cellClass(row, row.total, "", currentKey)}`}>{formatSheetNumber(row.total)}</td>
+      <td
+        className={`col-total ${cellClass(row, row.total, "", currentKey)}${clickable(row.total) ? " sheet-link" : ""}`}
+        title={clickable(row.total) ? `Show all ${row.label} bookings in ${year}` : undefined}
+        onClick={clickable(row.total) ? () => open(`${year}-12`, { from: `${year}-01-01`, to: `${year}-12-31` }) : undefined}
+      >
+        {formatSheetNumber(row.total)}
+      </td>
     </tr>
   );
 }

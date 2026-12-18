@@ -2257,3 +2257,13 @@ body,
 .person-delete .ant-select {
   min-width: 140px;
 }
+
+/* Year: a category's month or total opens its bookings */
+.sheet-link {
+  cursor: pointer;
+}
+
+.sheet-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
