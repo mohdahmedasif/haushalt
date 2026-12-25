@@ -16,6 +16,7 @@ import type { CashMovement, Category, Person } from "../types";
 const LUMP_PRESETS = [400, 500, 800];
 
 export function CashPage({
+  month,
   balance,
   movements,
   categories,
@@ -24,6 +25,7 @@ export function CashPage({
   onPatch,
   onDelete,
 }: {
+  month: string;
   balance: number;
   movements: CashMovement[];
   categories: Category[];
@@ -63,6 +65,8 @@ export function CashPage({
   const timeline = useMemo(() => groupByMonth(movements), [movements]);
   const inTotal = fills.reduce((sum, m) => sum + m.amount, 0);
   const outTotal = outs.reduce((sum, m) => sum + m.amount, 0);
+  const monthIn = fills.filter((m) => m.month === month).reduce((sum, m) => sum + m.amount, 0);
+  const monthOut = outs.filter((m) => m.month === month).reduce((sum, m) => sum + m.amount, 0);
 
   async function submit() {
     if (lending && !personId) {
@@ -111,8 +115,16 @@ export function CashPage({
           </div>
           <div className="stat-caption">Opening + ATM + received − spend</div>
         </div>
-        <StatCard label="Into wallet" value={<Money value={inTotal} absolute />} caption="ATM, received, and opening" />
-        <StatCard label="Out of wallet" value={<Money value={-outTotal} />} caption="Spend and deposits to bank" />
+        <StatCard
+          label={`In, ${formatMonth(month)}`}
+          value={<Money value={monthIn} absolute />}
+          caption={`ATM and cash received · ${formatEur(inTotal)} all time`}
+        />
+        <StatCard
+          label={`Out, ${formatMonth(month)}`}
+          value={<Money value={-monthOut} />}
+          caption={`Spend and deposits · ${formatEur(outTotal)} all time`}
+        />
       </div>
 
       <SectionCard title="History">

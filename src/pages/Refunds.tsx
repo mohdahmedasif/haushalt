@@ -27,6 +27,10 @@ export function RefundsPage({ month, transactions }: { month: string; transactio
   );
   const waiting = all.filter((s) => !s.settled);
   const refunds = showRefunds ? all : waiting;
+  const oldest = waiting[waiting.length - 1];
+  const oldestDays = oldest
+    ? Math.round((Date.now() - Date.parse(oldest.origin.valueDate || oldest.origin.bookingDate)) / 86_400_000)
+    : 0;
   const expected = waiting.reduce((sum, s) => sum + s.outstanding, 0);
 
   function openBooking(id: string) {
@@ -40,6 +44,11 @@ export function RefundsPage({ month, transactions }: { month: string; transactio
       <div className="stats-grid cols-3">
         <StatCard label="Still to come" value={<Money value={expected} />} caption={`${waiting.length} open`} />
         <StatCard label="Closed" value={all.length - waiting.length} caption="Fully refunded or written off" />
+        <StatCard
+          label="Waiting longest"
+          value={oldest ? `${oldestDays} days` : "—"}
+          caption={oldest ? `${oldest.origin.counterparty || "Booking"} · ${formatDayShort(oldest.origin.valueDate || oldest.origin.bookingDate)}` : "Nothing open"}
+        />
       </div>
 
       <SectionCard

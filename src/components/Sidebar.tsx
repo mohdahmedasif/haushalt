@@ -1,3 +1,5 @@
+import { WorthMini } from "../ui/WorthBanner";
+import type { Worth } from "../lib/worth";
 import {
   ControlOutlined,
   FileTextOutlined,
@@ -75,9 +77,11 @@ export function Brand() {
 export function Sidebar({
   pathname,
   onNavigate,
+  worth,
 }: {
   pathname: string;
   onNavigate: (path: string) => void;
+  worth?: Worth;
 }) {
   const { profile, lockNow, switchProfile } = useAccess();
   return (
@@ -90,6 +94,7 @@ export function Sidebar({
         onClick={({ key }) => onNavigate(key)}
         className="app-menu"
       />
+      {worth && <WorthMini worth={worth} onOpen={() => onNavigate("/")} />}
       <div className="app-sidebar-foot">
         <div className="app-sidebar-profile">{profile.name}</div>
         <Button type="text" size="small" icon={<LockOutlined />} onClick={() => void lockNow()}>

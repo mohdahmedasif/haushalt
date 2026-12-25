@@ -79,8 +79,20 @@ export function BudgetsPage({
             Income targets minus expense caps{savingsCap > 0 ? ` and ${formatEur(savingsCap)} to put aside` : ""}
           </div>
         </div>
-        <StatCard label="Expense caps" value={<Money value={expenseCap} absolute />} caption="What you plan to spend" />
-        <StatCard label="Income targets" value={<Money value={incomeCap} />} caption="What you expect in" />
+        <StatCard
+          label={`Spent in ${formatMonth(month)}`}
+          value={<Money value={-summary.expense} />}
+          caption={
+            expenseCap > 0
+              ? `${Math.round((summary.expense / expenseCap) * 100)}% of ${formatEur(expenseCap)} planned`
+              : "No expense caps set"
+          }
+        />
+        <StatCard
+          label={`Came in, ${formatMonth(month)}`}
+          value={<Money value={summary.income} />}
+          caption={incomeCap > 0 ? `Target ${formatEur(incomeCap)}` : "No income target set"}
+        />
       </div>
 
       {sections.map((section) => (

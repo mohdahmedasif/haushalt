@@ -8,10 +8,11 @@ import { Sidebar } from "./Sidebar";
 import { MonthPicker } from "./MonthPicker";
 import { RangePicker } from "./RangePicker";
 import { APP_NAME } from "../brand";
+import type { Worth } from "../lib/worth";
 
 const { Sider, Content } = Layout;
 
-export function AppShell() {
+export function AppShell({ worth }: { worth: Worth }) {
   const screens = Grid.useBreakpoint();
   const isMobile = screens.lg === false;
   const [open, setOpen] = useState(false);
@@ -30,7 +31,7 @@ export function AppShell() {
     <Layout style={{ minHeight: "100vh", background: "var(--canvas)" }}>
       {!isMobile && (
         <Sider width={240} theme="light" className="app-sider" trigger={null}>
-          <Sidebar pathname={location.pathname} onNavigate={go} />
+          <Sidebar pathname={location.pathname} onNavigate={go} worth={worth} />
         </Sider>
       )}
       <Layout style={{ background: "var(--canvas)", minWidth: 0 }}>
@@ -73,7 +74,7 @@ export function AppShell() {
         title={null}
       >
         <div className="app-drawer-body">
-          <Sidebar pathname={location.pathname} onNavigate={go} />
+          <Sidebar pathname={location.pathname} onNavigate={go} worth={worth} />
         </div>
       </Drawer>
     </Layout>

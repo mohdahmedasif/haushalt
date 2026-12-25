@@ -15,8 +15,8 @@ import { buildInsights } from "../lib/insights";
 import { withMonth } from "../hooks/useMonth";
 import type { DetectedContract } from "../lib/contracts";
 import type { CashMovement, Category, GoldLot, Person, Transaction } from "../types";
-import { formatGrams, goldTotals } from "../lib/gold";
-import { buildLending } from "../lib/lending";
+import { WorthBanner } from "../ui/WorthBanner";
+import type { Worth } from "../lib/worth";
 import { findLedgerIssues } from "../lib/health";
 import { lastImportedBankDate } from "../lib/importGap";
 
@@ -38,6 +38,7 @@ export function OverviewPage({
   bankBalance,
   bankBalanceAsOf,
   contracts,
+  worth,
 }: {
   month: string;
   transactions: Transaction[];
@@ -49,6 +50,7 @@ export function OverviewPage({
   bankBalance: number | null;
   bankBalanceAsOf: string | null;
   contracts: DetectedContract[];
+  worth: Worth;
 }) {
   const navigate = useNavigate();
   const forecast = buildForecast({
@@ -64,12 +66,18 @@ export function OverviewPage({
   const hasAtm = cashMovements.some((m) => m.type === "atm_in" && m.month === month);
   const hasCashSpend = cashMovements.some((m) => m.type === "cash_out" && m.month === month);
   const needCashSpend = hasAtm && !hasCashSpend;
-  const gold = goldTotals(goldLots);
-  const owed = useMemo(
-    () => buildLending(people, transactions).filter((row) => row.outstanding > 0.005),
-    [people, transactions],
-  );
-  const owedTotal = owed.reduce((sum, row) => sum + row.outstanding, 0);
+  const year = month.slice(0, 4);
+  const yearToDate = useMemo(() => {
+    const months = monthsBetween(`${year}-01`, month).map((m) => summarizeMonth(m, transactions, categories));
+    return {
+      leftover: months.reduce((sum, m) => sum + m.leftover, 0),
+      saved: months.reduce((sum, m) => sum + m.saved, 0),
+      income: months.reduce((sum, m) => sum + m.income, 0),
+      count: months.length,
+    };
+  }, [year, month, transactions, categories]);
+  const savingsRate =
+    yearToDate.income > 0 ? Math.round(((yearToDate.leftover + yearToDate.saved) / yearToDate.income) * 100) : null;
   const today = currentMonth();
   const trend = monthsBetween(addMonths(month, -5), month).map((m) => ({
     label: formatMonth(m).replace(/ \d{4}$/, "").slice(0, 3),
@@ -148,10 +156,13 @@ export function OverviewPage({
         {lastImport ? ` · bank imported up to ${formatDay(lastImport)}` : ""}
       </PageHeader>
 
+      <WorthBanner
+        worth={worth}
+        asOf={bankBalanceAsOf ? formatDay(bankBalanceAsOf.slice(0, 10)) : undefined}
+        onOpen={(path) => navigate(withMonth(path, month))}
+      />
+
       <div className="home-hero">
-        <div className="hero-panel">
-          <BankCard value={bankBalance} asOf={bankBalanceAsOf} />
-        </div>
         <div className="hero-panel">
           <div className="stat-label">Until payday</div>
           <div className="stat-value hero">
@@ -185,6 +196,21 @@ export function OverviewPage({
             {summary.saved ? ` · saved ${formatEur(summary.saved)}` : ""}
           </div>
         </button>
+        <button
+          type="button"
+          className="hero-panel clickable"
+          onClick={() => navigate(withMonth("/year", month))}
+        >
+          <div className="stat-label">{year} so far</div>
+          <div className="stat-value hero">
+            <Money value={yearToDate.leftover} />
+          </div>
+          <div className="stat-caption">
+            Left over in {yearToDate.count} month{yearToDate.count === 1 ? "" : "s"}
+            {yearToDate.saved ? ` · ${formatEur(yearToDate.saved)} put aside` : ""}
+            {savingsRate != null ? ` · you kept ${savingsRate}% of income` : ""}
+          </div>
+        </button>
       </div>
 
       <SectionCard title={todos.length ? "To do" : "All caught up"}>
@@ -205,31 +231,6 @@ export function OverviewPage({
           </Typography.Text>
         )}
       </SectionCard>
-
-      <div className="stats-grid cols-3">
-        <StatCard
-          label="Cash on hand"
-          value={<Money value={cashOnHand} />}
-          caption="Withdrawals in, cash spending out"
-          onClick={() => navigate(withMonth("/cash", month))}
-        />
-        <StatCard
-          label="Owed to you"
-          value={<Money value={owedTotal} />}
-          caption={owed.length ? `${owed.length} ${owed.length === 1 ? "person" : "people"} · see who` : "Nobody owes you money"}
-          onClick={() => navigate(withMonth("/people", month))}
-        />
-        <StatCard
-          label="Gold"
-          value={formatGrams(gold.grams)}
-          caption={
-            gold.lots
-              ? `${gold.lots} purchase${gold.lots === 1 ? "" : "s"} · paid ${formatEur(gold.paid)}`
-              : "Track bars, coins, jewelry"
-          }
-          onClick={() => navigate(withMonth("/gold", month))}
-        />
-      </div>
 
       <div className="page-hero split-row">
         <SectionCard
@@ -322,27 +323,6 @@ export function OverviewPage({
             </div>
           )}
         </SectionCard>
-      </div>
-    </>
-  );
-}
-
-function BankCard({
-  value,
-  asOf,
-}: {
-  value: number | null;
-  asOf: string | null;
-}) {
-  return (
-    <>
-      <div className="stat-label">Girokonto</div>
-      <div className="stat-value hero">
-        <Money value={value ?? 0} />
-      </div>
-      <div className="stat-caption">
-        {asOf ? `As of ${formatDay(asOf.slice(0, 10))}` : "No bank bookings yet"}
-        {" · opening balance + imports"}
       </div>
     </>
   );

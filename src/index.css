@@ -2268,3 +2268,124 @@ body,
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ---------- Everything you have ---------- */
+.worth-banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 24px 26px 18px;
+  margin-bottom: 16px;
+}
+
+.worth-bar {
+  display: flex;
+  height: 10px;
+  margin: 16px 0 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.worth-bar span {
+  min-width: 3px;
+}
+
+.worth-parts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 -10px;
+}
+
+.worth-part {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.worth-part:hover {
+  background: var(--canvas);
+}
+
+.worth-part-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.worth-part-value {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.worth-part-caption {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .worth-parts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .worth-parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.worth-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 12px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--primary-soft);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.worth-mini:hover {
+  border-color: var(--border-strong);
+}
+
+.worth-mini-label {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.worth-mini-value {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.worth-mini-caption {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.gemini-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 24px;
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { Alert, Spin, Typography } from "antd";
 import { api } from "./api";
@@ -28,6 +28,7 @@ import { PeoplePage } from "./pages/People";
 import { RefundsPage } from "./pages/Refunds";
 import { findLedgerIssues } from "./lib/health";
 import type { DetectedContract } from "./lib/contracts";
+import { buildWorth } from "./lib/worth";
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -79,6 +80,11 @@ export function App() {
     setReady(true);
   }, []);
 
+  const worth = useMemo(
+    () => buildWorth({ bankBalance, cashOnHand: cashBalance, transactions, categories, people, goldLots }),
+    [bankBalance, cashBalance, transactions, categories, people, goldLots],
+  );
+
   useEffect(() => {
     reload().catch((err) => {
       setError(err instanceof Error ? err.message : "API is not running");
@@ -118,7 +124,7 @@ export function App() {
 
   return (
     <Routes>
-      <Route element={<AppShell />}>
+      <Route element={<AppShell worth={worth} />}>
         <Route
           path="/"
           element={
@@ -133,6 +139,7 @@ export function App() {
               bankBalance={bankBalance}
               bankBalanceAsOf={bankBalanceAsOf}
               contracts={contractRows}
+              worth={worth}
             />
           }
         />
@@ -140,6 +147,7 @@ export function App() {
           path="/cash"
           element={
             <CashPage
+              month={month}
               balance={cashBalance}
               movements={cashMovements}
               categories={categories}

@@ -82,51 +82,50 @@ export function SettingsPage({ onChanged }: { onChanged: () => Promise<void> }) 
           />
         )}
 
-        <label className="wizard-label">API key</label>
-        <Typography.Paragraph>
-          {status?.hasKey ? `Saved · ends in ${status.keyHint}` : "No key saved"}
-        </Typography.Paragraph>
-        <Space wrap>
-          <Input.Password
-            style={{ width: 340 }}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder={status?.hasKey ? "Paste a new key to replace it" : "Paste your Gemini API key"}
-            autoComplete="off"
-            onPressEnter={saveKey}
-          />
-          <Button type="primary" loading={busy} disabled={!apiKey.trim()} onClick={saveKey}>
-            Save key
-          </Button>
-          {(status?.hasKey || status?.unreadable) && (
-            <Popconfirm title="Remove the saved key?" onConfirm={removeKey}>
-              <Button danger disabled={busy}>
-                Remove
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
-
-        {status?.hasKey && (
-          <>
-            <label className="wizard-label" style={{ marginTop: 20 }}>
-              Model
+        <div className="gemini-row">
+          <div>
+            <label className="wizard-label">
+              API key · {status?.hasKey ? `saved, ends in ${status.keyHint}` : "none saved"}
             </label>
-            <Select
-              showSearch
-              style={{ width: 340 }}
-              value={status.model ?? undefined}
-              placeholder="Choose a model"
-              loading={busy}
-              optionFilterProp="label"
-              options={models.map((m) => ({ value: m.id, label: `${m.name} · ${m.id}` }))}
-              onChange={chooseModel}
-            />
-            <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-              {models.length} models available for this key.
-            </Typography.Paragraph>
-          </>
-        )}
+            <Space wrap>
+              <Input.Password
+                style={{ width: 300 }}
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder={status?.hasKey ? "Paste a new key to replace it" : "Paste your Gemini API key"}
+                autoComplete="off"
+                onPressEnter={saveKey}
+              />
+              <Button type="primary" loading={busy} disabled={!apiKey.trim()} onClick={saveKey}>
+                Save key
+              </Button>
+              {(status?.hasKey || status?.unreadable) && (
+                <Popconfirm title="Remove the saved key?" onConfirm={removeKey}>
+                  <Button danger disabled={busy}>
+                    Remove
+                  </Button>
+                </Popconfirm>
+              )}
+            </Space>
+          </div>
+
+          {status?.hasKey && (
+            <div>
+              <label className="wizard-label">Model · {models.length} available</label>
+              <Select
+                showSearch
+                style={{ width: 300 }}
+                value={status.model ?? undefined}
+                placeholder="Choose a model"
+                loading={busy}
+                optionFilterProp="label"
+                popupMatchSelectWidth={false}
+                options={models.map((m) => ({ value: m.id, label: `${m.name} · ${m.id}` }))}
+                onChange={chooseModel}
+              />
+            </div>
+          )}
+        </div>
       </SectionCard>
     </>
   );
