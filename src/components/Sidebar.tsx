@@ -77,6 +77,7 @@ export function Sidebar({
       <Brand />
       <Menu
         mode="inline"
+        inlineIndent={14}
         selectedKeys={[pathname === "/" ? PATHS.overview : pathname]}
         items={ITEMS}
         onClick={({ key }) => onNavigate(key)}

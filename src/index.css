@@ -42,11 +42,18 @@ body,
   border-right: 1px solid var(--border);
 }
 
+.app-sider .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  min-height: 100%;
+}
+
 .app-brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 20px 24px 8px;
+  padding: clamp(16px, 2.8vh, 28px) 24px clamp(6px, 4vh - 20px, 18px);
 }
 
 .app-brand-mark {
@@ -130,13 +137,13 @@ body,
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 12px 22px 4px;
+  padding: clamp(8px, 4vh - 18px, 24px) 24px clamp(4px, 0.8vh, 8px);
 }
 
-/* Compact enough that the whole menu fits a laptop screen without scrolling. */
+/* Roomy on a tall window, tighter on a short one, so the menu fits without scrolling. */
 .app-menu .ant-menu-item {
-  height: 36px;
-  line-height: 36px;
+  height: clamp(32px, 4.4vh, 42px);
+  line-height: clamp(32px, 4.4vh, 42px);
   margin-block: 2px;
 }
 
@@ -145,7 +152,8 @@ body,
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 10px 16px 12px;
+  padding: clamp(8px, 4vh - 20px, 18px) 17px clamp(8px, 4vh - 20px, 20px);
+  margin-top: auto;
   border-top: 1px solid var(--border);
 }
 
