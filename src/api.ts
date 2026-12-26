@@ -116,6 +116,9 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify(moveTo ? { moveTo } : {}),
     }),
+  addOldLoan: (body: { personId: string; amount: number; date: string; note: string }) =>
+    request<Transaction>("/api/v1/old-loans", { method: "POST", body: JSON.stringify(body) }),
+  deleteOldLoan: (id: string) => request<{ ok: boolean }>(`/api/v1/old-loans/${id}`, { method: "DELETE" }),
   rules: () => request<CategoryRule[]>("/api/v1/rules"),
   addRule: (rule: Partial<CategoryRule>) =>
     request<CategoryRule>("/api/v1/rules", { method: "POST", body: JSON.stringify(rule) }),

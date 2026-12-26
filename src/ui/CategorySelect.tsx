@@ -45,6 +45,7 @@ export function CategorySelect({
   onChange,
   size = "middle",
   allowClear = false,
+  disabled = false,
   placeholder = "Pick a category",
 }: {
   value: string;
@@ -53,6 +54,7 @@ export function CategorySelect({
   onChange: (id: string | null) => void;
   size?: "small" | "middle";
   allowClear?: boolean;
+  disabled?: boolean;
   placeholder?: string;
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -69,6 +71,7 @@ export function CategorySelect({
       size={size}
       showSearch
       allowClear={allowClear}
+      disabled={disabled}
       optionFilterProp="label"
       placeholder={placeholder}
       value={value || undefined}

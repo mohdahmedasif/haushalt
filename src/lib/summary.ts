@@ -4,7 +4,7 @@ import { cents, round2 } from "./money";
 import type { Category, MonthSummary, Transaction } from "../types";
 
 function allocatedAmount(tx: Transaction, month: string): number {
-  if (tx.excluded) return 0;
+  if (tx.excluded || tx.source === "old") return 0;
   if (tx.spreadMonths > 1 && tx.spreadStart) {
     const months = spreadMonthsFor(tx.spreadStart, tx.spreadMonths);
     if (!months.includes(month)) return 0;

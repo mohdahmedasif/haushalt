@@ -150,8 +150,10 @@ export function sameDayLater(isoDate: string, months: number): string {
 }
 
 /** First month with a booking, so totals don't count months from before the books began. */
-export function firstBookedMonth(transactions: { month: string }[]): string | null {
+export function firstBookedMonth(transactions: { month: string; source: string }[]): string | null {
   let first = "";
-  for (const { month } of transactions) if (month && (!first || month < first)) first = month;
+  for (const { month, source } of transactions) {
+    if (source !== "old" && month && (!first || month < first)) first = month;
+  }
   return first || null;
 }

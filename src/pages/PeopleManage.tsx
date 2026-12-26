@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { Button, Input, Modal, Select, Table } from "antd";
+import { Alert, AutoComplete, Button, DatePicker, Input, InputNumber, Modal, Select, Table } from "antd";
+import dayjs from "dayjs";
 import { SectionCard } from "../ui/SectionCard";
 import { Money } from "../ui/Money";
 import { EmptyState } from "../ui/EmptyState";
 import { formatDayShort } from "../lib/dates";
+import { lastDayBeforeBooks } from "../lib/importGap";
 import { formatEur, round2 } from "../lib/money";
 import {
   allLoanOrigins,
@@ -22,6 +24,7 @@ type PersonEdit = Partial<Pick<Person, "name" | "aliases" | "ibans" | "notes">>;
 
 export interface PeopleActions {
   onAdd: (name: string) => Promise<Person>;
+  onAddOldLoan: (body: { personId: string; amount: number; date: string; note: string }) => Promise<void>;
   onUpdate: (id: string, patch: PersonEdit) => Promise<void>;
   onDelete: (id: string, moveTo?: string) => Promise<void>;
   onPatch: (id: string, patch: Partial<Transaction>) => Promise<void>;
@@ -55,6 +58,7 @@ export function ManagePeople({
   const [editing, setEditing] = useState<Person | null>(null);
   const [linking, setLinking] = useState<Person | null>(null);
   const [adding, setAdding] = useState(false);
+  const [addingLoan, setAddingLoan] = useState(false);
   // Everyone once: who owes the most first, then settled loans, then people without any.
   const rows = useMemo(() => {
     const loans = new Map(lending.map((row) => [row.person.id, row]));
@@ -73,9 +77,14 @@ export function ManagePeople({
       title="Everyone"
       padded={false}
       extra={
-        <Button size="small" type="primary" onClick={() => setAdding(true)}>
-          Add person
-        </Button>
+        <span className="people-actions">
+          <Button size="small" onClick={() => setAddingLoan(true)}>
+            Add old loan
+          </Button>
+          <Button size="small" type="primary" onClick={() => setAdding(true)}>
+            Add person
+          </Button>
+        </span>
       }
     >
       <Table<PersonRow>
@@ -144,6 +153,18 @@ export function ManagePeople({
           },
         ]}
       />
+      {addingLoan && (
+        <AddOldLoan
+          people={people.filter((person) => person.role !== "self")}
+          latest={lastDayBeforeBooks(transactions)}
+          actions={actions}
+          onClose={() => setAddingLoan(false)}
+          onSaved={(person) => {
+            setAddingLoan(false);
+            setLinking(person);
+          }}
+        />
+      )}
       {adding && (
         <AddPerson
           onCancel={() => setAdding(false)}
@@ -220,6 +241,106 @@ function AddPerson({ onCancel, onSave }: { onCancel: () => void; onSave: (name: 
       }}
     >
       <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
+    </Modal>
+  );
+}
+
+function AddOldLoan({
+  people,
+  latest,
+  actions,
+  onClose,
+  onSaved,
+}: {
+  people: Person[];
+  latest: string | null;
+  actions: PeopleActions;
+  onClose: () => void;
+  onSaved: (person: Person) => void;
+}) {
+  const lastDay = dayjs(latest ?? undefined);
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState<number | null>(null);
+  const [date, setDate] = useState(lastDay);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const wanted = name.trim().toLowerCase();
+  const known = people.find((person) => person.name.toLowerCase() === wanted);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      const person = known ?? (await actions.onAdd(name.trim()));
+      await actions.onAddOldLoan({
+        personId: person.id,
+        amount: amount ?? 0,
+        date: date.format("YYYY-MM-DD"),
+        note: note.trim(),
+      });
+      onSaved(person);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      title="Add old loan"
+      okText="Save and link paybacks"
+      okButtonProps={{ disabled: !wanted || !amount, loading: busy }}
+      onCancel={onClose}
+      onOk={() => void save()}
+    >
+      <div className="person-form">
+        <p className="mb-of">
+          Money you lent before your first bank booking here. It counts as owed to you and doesn't change your bank, cash
+          or spending.
+        </p>
+        <label>
+          <span className="booking-label">Lent to</span>
+          <AutoComplete
+            autoFocus
+            value={name}
+            onChange={setName}
+            options={people
+              .filter((person) => person.name.toLowerCase().includes(wanted))
+              .map((person) => ({ value: person.name }))}
+            placeholder="Pick someone or type a new name"
+          />
+        </label>
+        <label>
+          <span className="booking-label">Amount still owed</span>
+          <InputNumber
+            value={amount}
+            onChange={setAmount}
+            min={0.01}
+            precision={2}
+            decimalSeparator=","
+            prefix="€"
+            style={{ width: "100%" }}
+          />
+        </label>
+        <label>
+          <span className="booking-label">Date, roughly</span>
+          <DatePicker
+            value={date}
+            onChange={(value) => value && setDate(value)}
+            maxDate={lastDay}
+            format="DD MMM YYYY"
+            allowClear={false}
+            style={{ width: "100%" }}
+          />
+        </label>
+        <label>
+          <span className="booking-label">Note</span>
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="What it was for" />
+        </label>
+        {error && <Alert type="error" message={error} />}
+      </div>
     </Modal>
   );
 }

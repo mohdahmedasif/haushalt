@@ -770,6 +770,10 @@ export function updateTransaction(id: string, patch: Partial<Transaction>): Tran
   return getTransaction(id);
 }
 
+export function deleteOldLoan(id: string): boolean {
+  return db.prepare("DELETE FROM transactions WHERE id = ? AND source = 'old'").run(id).changes > 0;
+}
+
 export function insertCashMovement(m: CashMovement): void {
   db.prepare(
     `INSERT INTO cash_movements (id, type, amount, date, month, category_id, note, transaction_id, created_at)

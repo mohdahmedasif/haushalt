@@ -208,6 +208,10 @@ export function App() {
               cashMovements={cashMovements}
               openingBalance={openingBalance}
               onMonthChange={setMonth}
+              onDeleteOldLoan={async (id) => {
+                await api.deleteOldLoan(id);
+                await reload();
+              }}
               onPatch={async (id, patch) => {
                 await api.patchTransaction(id, patch);
                 await reload();
@@ -239,6 +243,10 @@ export function App() {
                   const person = await api.addPerson({ name });
                   await reload();
                   return person;
+                },
+                onAddOldLoan: async (body) => {
+                  await api.addOldLoan(body);
+                  await reload();
                 },
                 onUpdate: async (id, patch) => {
                   await api.updatePerson(id, patch);

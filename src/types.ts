@@ -137,7 +137,8 @@ export interface Transaction {
   /** Incoming payback: every outgoing booking it pays back, and how much of it goes to each. */
   loanLinks: LoanLink[];
   importId: string | null;
-  source: "bank" | "cash";
+  /** "old": lent before the books began, so it never touches balances or monthly totals. */
+  source: "bank" | "cash" | "old";
   createdAt: string;
 }
 

@@ -13,7 +13,7 @@ import { defaultGeminiModel, enrichContractsWithAI, labelContractsFromCache, lis
 import { goldPrice } from "./goldPrice.ts";
 import { aiStatus, geminiApiKey, geminiConfig, setGeminiKey, setGeminiModel } from "./aiSettings.ts";
 import { buildForecast } from "../src/lib/forecast.ts";
-import { lastImportedBankDate } from "../src/lib/importGap.ts";
+import { lastDayBeforeBooks, lastImportedBankDate } from "../src/lib/importGap.ts";
 import { summarizeMonth } from "../src/lib/summary.ts";
 import { buildYearSheet } from "../src/lib/report.ts";
 import {
@@ -51,6 +51,7 @@ import {
   insertGoldLot,
   updateGoldLot,
   deleteGoldLot,
+  deleteOldLoan,
   getGoldLot,
   listGoldLots,
   insertImport,
@@ -368,6 +369,8 @@ app.get("/api/v1", (_req, res) => {
       "POST /api/v1/contracts/analyze",
       "GET /api/v1/forecast",
       "GET /api/v1/report?year=YYYY",
+      "POST /api/v1/old-loans  { personId, amount, date, note? }",
+      "DELETE /api/v1/old-loans/:id",
       "GET /api/v1/people",
       "POST /api/v1/people",
       "GET /api/v1/rules",
@@ -642,6 +645,10 @@ app.patch("/api/v1/transactions/:id", (req, res) => {
     res.status(404).json({ error: "Transaction not found" });
     return;
   }
+  // An old loan stays a loan: only what is owed, by whom, and notes can change.
+  if (current.source === "old") {
+    for (const key of ["categoryId", "splits", "excluded", "month", "spreadMonths", "spreadStart"] as const) delete patch[key];
+  }
   if ("reimburseAmount" in patch) {
     const value = Number(patch.reimburseAmount);
     if (!Number.isFinite(value) || value < 0) {
@@ -676,6 +683,68 @@ app.patch("/api/v1/transactions/:id", (req, res) => {
     if (learned) insertRule(learned);
   }
   res.json(updated);
+});
+
+/** Money lent before the books began. It only counts as owed to you. */
+app.post("/api/v1/old-loans", (req, res) => {
+  const person = listPeople().find((p) => p.id === req.body?.personId);
+  const amount = round2(Number(req.body?.amount));
+  const date = String(req.body?.date ?? "");
+  const note = String(req.body?.note ?? "").trim();
+  if (!person || !(amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+    res.status(400).json({ error: "Pick a person, an amount above 0 and a date" });
+    return;
+  }
+  const latest = lastDayBeforeBooks(listTransactions());
+  if (latest && date > latest) {
+    res.status(400).json({ error: "Your bank bookings cover that date. Link the booking instead of adding an old loan." });
+    return;
+  }
+  const id = crypto.randomUUID();
+  insertTransaction({
+    id,
+    fingerprint: `old:${id}`,
+    accountIban: "",
+    bookingDate: date,
+    valueDate: date,
+    month: monthKey(date),
+    bookingText: "Old loan",
+    purpose: note || "Old loan",
+    counterparty: person.name,
+    iban: "",
+    bic: "",
+    amount: -amount,
+    currency: "EUR",
+    endToEndRef: "",
+    mandateRef: "",
+    creditorId: "",
+    info: "",
+    categoryId: "loan_out",
+    splits: [],
+    spreadMonths: 1,
+    spreadStart: null,
+    excluded: false,
+    notes: "",
+    loanPersonId: person.id,
+    loanDirection: "lent",
+    loanOriginId: null,
+    loanLinks: [],
+    reimburseAmount: amount,
+    importId: null,
+    source: "old",
+    createdAt: new Date().toISOString(),
+  });
+  res.status(201).json(getTransaction(id));
+});
+
+app.delete("/api/v1/old-loans/:id", (req, res) => {
+  if (getTransaction(req.params.id)?.source !== "old") {
+    res.status(404).json({ error: "Old loan not found" });
+    return;
+  }
+  detachPaybacks(req.params.id);
+  deleteOldLoan(req.params.id);
+  res.json({ ok: true });
 });
 
 app.get("/api/v1/imports", (_req, res) => {

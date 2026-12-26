@@ -1,3 +1,4 @@
+import { addDays } from "./dates";
 import type { ImportPreviewRow, Transaction } from "../types";
 
 export interface ImportGap {
@@ -20,6 +21,12 @@ export function lastImportedBankDate(ledger: Transaction[]): string | null {
     if (day && (!latest || day > latest)) latest = day;
   }
   return latest;
+}
+
+/** Latest day an old loan can have: the day before the first bank booking. Null while there are none. */
+export function lastDayBeforeBooks(ledger: Transaction[]): string | null {
+  const days = ledger.filter((tx) => tx.source === "bank").map(bookingDay).filter(Boolean).sort();
+  return days.length ? addDays(days[0], -1) : null;
 }
 
 /**

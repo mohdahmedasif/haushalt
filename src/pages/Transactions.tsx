@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, Drawer, Flex, Input, InputNumber, Segmented, Select, Switch, Table } from "antd";
+import { Button, Drawer, Flex, Input, InputNumber, Popconfirm, Segmented, Select, Switch, Table } from "antd";
 import { PageHeader } from "../ui/PageHeader";
 import { Money } from "../ui/Money";
 import { CategoryTag } from "../ui/CategoryTag";
@@ -82,6 +82,7 @@ export function TransactionsPage({
   onPatchCash,
   onDeleteCash,
   onMonthChange,
+  onDeleteOldLoan,
 }: {
   month: string;
   range?: DateRange;
@@ -94,6 +95,7 @@ export function TransactionsPage({
   onPatchCash?: (id: string, body: { amount: number; date: string; categoryId: string; note: string }) => Promise<void>;
   onDeleteCash?: (id: string) => Promise<void>;
   onMonthChange?: (month: string) => void;
+  onDeleteOldLoan?: (id: string) => Promise<void>;
 }) {
   const [params, setParams] = useSearchParams();
   const kind = params.get("kind");
@@ -186,8 +188,9 @@ export function TransactionsPage({
   const uncatCount = monthRows.filter((tx) => !tx.categoryId && tx.splits.length === 0 && !tx.excluded).length;
   const lentCount = transactions.filter((tx) => isPendingOfKind(tx, transactions, people, "lent")).length;
   const reimburseCount = transactions.filter((tx) => isPendingOfKind(tx, transactions, people, "back")).length;
-  const shownIn = rows.filter((tx) => !tx.excluded && tx.amount > 0).reduce((sum, tx) => sum + tx.amount, 0);
-  const shownOut = rows.filter((tx) => !tx.excluded && tx.amount < 0).reduce((sum, tx) => sum + tx.amount, 0);
+  const counted = rows.filter((tx) => !tx.excluded && tx.source !== "old");
+  const shownIn = counted.filter((tx) => tx.amount > 0).reduce((sum, tx) => sum + tx.amount, 0);
+  const shownOut = counted.filter((tx) => tx.amount < 0).reduce((sum, tx) => sum + tx.amount, 0);
   const jumpMonth = monthRows.length === 0 && singleMonth ? latestBookedMonth(transactions) : null;
 
   useEffect(() => {
@@ -402,6 +405,7 @@ export function TransactionsPage({
                   ) : (
                     <CategorySelect
                       size="small"
+                      disabled={tx.source === "old"}
                       value={tx.categoryId ?? ""}
                       categories={categories}
                       amount={tx.amount}
@@ -464,6 +468,14 @@ export function TransactionsPage({
                   }
                 : undefined
             }
+            onDeleteOldLoan={
+              onDeleteOldLoan
+                ? async () => {
+                    await onDeleteOldLoan(open.id);
+                    setOpenId(null);
+                  }
+                : undefined
+            }
             onPrev={() => {
               const index = rows.findIndex((tx) => tx.id === open.id);
               if (index > 0) setOpenId(rows[index - 1].id);
@@ -478,6 +490,8 @@ export function TransactionsPage({
     </>
   );
 }
+
+const SOURCE_LABEL: Record<Transaction["source"], string> = { bank: "Bank", cash: "Cash", old: "Old loan" };
 
 function TxFlags({
   tx,
@@ -528,6 +542,7 @@ function TxFlags({
   if (tx.notes) flags.push({ label: "Note" });
   if (tx.excluded) flags.push({ label: "Excluded" });
   if (tx.source === "cash") flags.push({ label: "Cash" });
+  if (tx.source === "old") flags.push({ label: "Old loan" });
   if (!flags.length) return null;
   return (
     <div className="tx-flags">
@@ -573,6 +588,7 @@ function BookingDetail({
   onPatch,
   onPatchCash,
   onDeleteCash,
+  onDeleteOldLoan,
   onPrev,
   onNext,
 }: {
@@ -585,12 +601,14 @@ function BookingDetail({
   onPatch: (id: string, patch: Partial<Transaction>) => Promise<void>;
   onPatchCash?: (id: string, body: { amount: number; date: string; categoryId: string; note: string }) => Promise<void>;
   onDeleteCash?: () => Promise<void>;
+  onDeleteOldLoan?: () => Promise<void>;
   onPrev: () => void;
   onNext: () => void;
 }) {
   const [notes, setNotes] = useState(tx.notes);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const purpose = tx.purpose && tx.purpose !== tx.counterparty ? tx.purpose : "";
+  const oldLoan = tx.source === "old";
   const editableCash =
     tx.source === "cash" && cashMovement && cashMovementEditable(cashMovement) && onPatchCash;
 
@@ -600,7 +618,7 @@ function BookingDetail({
         <div className="booking-hero-meta">
           <span>{formatDay(tx.valueDate || tx.bookingDate)}</span>
           <span className="booking-dot">·</span>
-          <span>{tx.source === "cash" ? "Cash" : "Bank"}</span>
+          <span>{SOURCE_LABEL[tx.source]}</span>
         </div>
         <div className="booking-amount">
           <Money value={tx.amount} />
@@ -613,14 +631,14 @@ function BookingDetail({
         {purpose ? <p className="booking-purpose">{purpose}</p> : null}
       </header>
 
-      <button
+      {!oldLoan && <button
         type="button"
         className={`booking-details-toggle ${detailsOpen ? "open" : ""}`}
         onClick={() => setDetailsOpen((v) => !v)}
       >
         Booking details
         <span aria-hidden>{detailsOpen ? "−" : "+"}</span>
-      </button>
+      </button>}
       {detailsOpen && (
         <div className="booking-details">
           <Meta label="Payee" value={tx.counterparty || "—"} />
@@ -644,7 +662,7 @@ function BookingDetail({
         </section>
       ) : null}
 
-      {!(editableCash && tx.splits.length === 0) ? (
+      {!oldLoan && !(editableCash && tx.splits.length === 0) ? (
         <section className="booking-panel booking-classify">
           <div className="booking-classify-head">
             <label className="booking-label">Category</label>
@@ -659,7 +677,18 @@ function BookingDetail({
 
       <LoanPanel key={tx.id} tx={tx} ledger={ledger} people={people} onPatch={onPatch} />
 
-      <section className="booking-panel">
+      {oldLoan && onDeleteOldLoan && (
+        <Popconfirm
+          title="Delete this old loan?"
+          description="Paybacks linked to it stay, but are no longer linked."
+          okText="Delete"
+          onConfirm={() => void onDeleteOldLoan()}
+        >
+          <Button danger>Delete old loan</Button>
+        </Popconfirm>
+      )}
+
+      {!oldLoan && <section className="booking-panel">
         <label className="booking-label">Options</label>
         <div className="booking-row">
           <span>Exclude from budget</span>
@@ -698,7 +727,7 @@ function BookingDetail({
             />
           </>
         ) : null}
-      </section>
+      </section>}
 
       <nav className="booking-nav">
         <Button onClick={onPrev}>Previous</Button>
