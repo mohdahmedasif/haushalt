@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { Button, Input, Modal, Select, Table } from "antd";
 import { SectionCard } from "../ui/SectionCard";
 import { Money } from "../ui/Money";
+import { EmptyState } from "../ui/EmptyState";
 import { formatDayShort } from "../lib/dates";
+import { formatEur, round2 } from "../lib/money";
 import {
   allLoanOrigins,
   allocateRepayment,
@@ -12,6 +14,7 @@ import {
   paybackLinks,
   personShare,
   unlinkedRest,
+  type LendingRow,
 } from "../lib/lending";
 import type { Person, Transaction } from "../types";
 
@@ -24,30 +27,46 @@ export interface PeopleActions {
   onPatch: (id: string, patch: Partial<Transaction>) => Promise<void>;
 }
 
-/** Bookings that name this person, on the booking or on one of its split parts. */
-function bookingsOf(person: Person, transactions: Transaction[]): Transaction[] {
-  return transactions.filter(
-    (tx) => tx.loanPersonId === person.id || tx.splits.some((line) => line.personId === person.id),
-  );
+/** Bank spellings that differ from the name in more than capitals or spaces. */
+function otherNames(person: Person): string[] {
+  const plain = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
+  const seen = new Set([plain(person.name)]);
+  return person.aliases.filter((alias) => !seen.has(plain(alias)) && Boolean(seen.add(plain(alias))));
+}
+
+interface PersonRow {
+  person: Person;
+  loan?: LendingRow;
 }
 
 export function ManagePeople({
   people,
+  lending,
   transactions,
   actions,
+  onOpen,
 }: {
   people: Person[];
+  lending: LendingRow[];
   transactions: Transaction[];
   actions: PeopleActions;
+  onOpen: (id: string) => void;
 }) {
   const [editing, setEditing] = useState<Person | null>(null);
   const [linking, setLinking] = useState<Person | null>(null);
   const [adding, setAdding] = useState(false);
-  const counts = useMemo(
-    () => new Map(people.map((person) => [person.id, bookingsOf(person, transactions).length])),
-    [people, transactions],
-  );
-  const list = people.filter((person) => person.role !== "self");
+  // Everyone once: who owes the most first, then settled loans, then people without any.
+  const rows = useMemo(() => {
+    const loans = new Map(lending.map((row) => [row.person.id, row]));
+    return people
+      .filter((person) => person.role !== "self" || loans.has(person.id))
+      .map((person) => ({ person, loan: loans.get(person.id) }))
+      .sort(
+        (a, b) =>
+          (b.loan?.outstanding ?? -1) - (a.loan?.outstanding ?? -1) || a.person.name.localeCompare(b.person.name),
+      );
+  }, [people, lending]);
+  const none = <span className="tx-muted">—</span>;
 
   return (
     <SectionCard
@@ -59,27 +78,61 @@ export function ManagePeople({
         </Button>
       }
     >
-      <Table<Person>
+      <Table<PersonRow>
         size="middle"
-        rowKey="id"
-        dataSource={list}
-        pagination={list.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
+        rowKey={(row) => row.person.id}
+        dataSource={rows}
+        pagination={rows.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
+        locale={{ emptyText: <EmptyState title="Nobody here yet" body="Add someone you lend money to." /> }}
+        rowClassName={(row) => (row.loan ? "tx-row" : "")}
+        expandable={{
+          expandRowByClick: true,
+          rowExpandable: (row) => Boolean(row.loan),
+          expandedRowRender: ({ loan }) => loan && <PersonTimeline row={loan} onOpen={onOpen} />,
+        }}
         columns={[
-          { title: "Name", render: (_, person) => <span className="tx-payee">{person.name}</span> },
           {
-            title: "Also shows up as",
-            render: (_, person) => {
-              const other = person.aliases.filter((alias) => alias !== person.name);
-              return other.length ? other.join(", ") : <span className="tx-muted">—</span>;
-            },
+            title: "Person",
+            render: (_, { person }) => (
+              <div>
+                <div className="tx-payee">{person.name}</div>
+                {otherNames(person).length > 0 && <div className="tx-purpose">{otherNames(person).join(", ")}</div>}
+              </div>
+            ),
           },
-          { title: "Bookings", align: "right", width: 100, render: (_, person) => counts.get(person.id) ?? 0 },
+          { title: "Lent", align: "right", width: 120, render: (_, { loan }) => (loan ? formatEur(loan.lent) : none) },
+          {
+            title: "Paid back",
+            align: "right",
+            width: 120,
+            render: (_, { loan }) => (loan?.repaid ? formatEur(loan.repaid) : none),
+          },
+          {
+            title: "Still owes you",
+            align: "right",
+            width: 150,
+            render: (_, { loan }) =>
+              !loan ? (
+                none
+              ) : loan.outstanding > 0.005 ? (
+                <div className="people-open">
+                  <Money value={loan.outstanding} />
+                  {loan.repaid > 0 && (
+                    <div className="mb-bar" title={`${Math.round((loan.repaid / loan.lent) * 100)}% paid back`}>
+                      <span style={{ width: `${Math.min(100, (loan.repaid / loan.lent) * 100)}%` }} />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <span className="mb-pill done">All paid back</span>
+              ),
+          },
           {
             title: "",
             width: 200,
             align: "right",
-            render: (_, person) => (
-              <span className="people-actions">
+            render: (_, { person }) => (
+              <span className="people-actions" onClick={(e) => e.stopPropagation()}>
                 <Button size="small" onClick={() => setLinking(person)}>
                   Link bookings
                 </Button>
@@ -105,7 +158,7 @@ export function ManagePeople({
         <EditPerson
           person={editing}
           people={people}
-          bookings={counts.get(editing.id) ?? 0}
+          bookings={lending.find((row) => row.person.id === editing.id)?.lines.length ?? 0}
           actions={actions}
           onClose={() => setEditing(null)}
         />
@@ -119,6 +172,31 @@ export function ManagePeople({
         />
       )}
     </SectionCard>
+  );
+}
+
+function PersonTimeline({ row, onOpen }: { row: LendingRow; onOpen: (id: string) => void }) {
+  let running = 0;
+  const lines = row.lines.map((line) => {
+    running += line.direction === "lent" ? line.amount : -line.amount;
+    return { ...line, running: round2(running) };
+  });
+  return (
+    <ul className="people-timeline">
+      {lines.map((line) => (
+        <li key={`${line.direction}:${line.id}`}>
+          <button type="button" onClick={() => onOpen(line.id)}>
+            <span className="mb-date">{formatDayShort(line.date)}</span>
+            <span className="people-line-what">{line.direction === "lent" ? "Lent" : "Paid back"}</span>
+            <span className="people-line-purpose">{line.purpose}</span>
+            <Money value={line.direction === "lent" ? -line.amount : line.amount} />
+            <span className="people-line-running">
+              open <Money value={line.running} />
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -198,7 +276,7 @@ function EditPerson({
           <div className="person-delete">
             <span>
               {bookings
-                ? `${bookings} booking${bookings === 1 ? "" : "s"} name ${person.name}. Move them to:`
+                ? `${bookings} ${bookings === 1 ? "loan or payback belongs" : "loans and paybacks belong"} to ${person.name}. Move to:`
                 : `Delete ${person.name}?`}
             </span>
             {bookings > 0 && (

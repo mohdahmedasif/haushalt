@@ -1983,6 +1983,14 @@ body,
   align-items: center;
 }
 
+.people-open .money {
+  font-weight: 600;
+}
+
+.people-open .mb-bar {
+  margin-top: 6px;
+}
+
 .people-timeline {
   list-style: none;
   margin: 0;
@@ -1997,7 +2005,7 @@ body,
   all: unset;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 64px 76px minmax(0, 1fr) 110px 150px;
+  grid-template-columns: 88px 76px minmax(0, 1fr) 110px 150px;
   gap: 12px;
   align-items: center;
   width: 100%;
