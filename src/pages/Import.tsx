@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Button, Checkbox, Table, Typography, Upload } from "antd";
+import { Alert, Button, Checkbox, Table, Upload } from "antd";
 import { InboxOutlined } from "@ant-design/icons";
 import { formatDay } from "../lib/dates";
 import { PageHeader } from "../ui/PageHeader";
@@ -164,8 +164,8 @@ export function ImportPage({
             <Table
               size="middle"
               rowKey={(_, i) => String(i)}
-              dataSource={preview!.slice(0, 80)}
-              pagination={false}
+              dataSource={preview!}
+              pagination={preview!.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
               columns={[
                 { title: "Status", width: 140, render: (_, item) => STATUS_LABEL[item.status] },
                 {
@@ -186,11 +186,6 @@ export function ImportPage({
                 { title: "Note", render: (_, item) => item.reason || "—" },
               ]}
             />
-            {preview!.length > 80 && (
-              <Typography.Paragraph type="secondary" style={{ padding: 12 }}>
-                Showing the first 80 of {preview!.length} rows.
-              </Typography.Paragraph>
-            )}
           </SectionCard>
         </>
       )}
@@ -200,7 +195,7 @@ export function ImportPage({
           size="middle"
           rowKey="id"
           dataSource={imports}
-          pagination={false}
+          pagination={imports.length > 10 ? { pageSize: 10, showSizeChanger: false } : false}
           locale={{ emptyText: <EmptyState title="No imports yet" body="Drop a CSV above to get started." /> }}
           columns={[
             { title: "File", dataIndex: "fileName" },
