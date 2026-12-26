@@ -40,6 +40,13 @@ export interface GoldPiece {
   note: string;
 }
 
+/** Market price of fine gold. */
+export interface GoldPrice {
+  /** Euros per gram of 999.9 gold. */
+  perGram: number;
+  asOf: string;
+}
+
 export interface GoldLot {
   id: string;
   purchasedAt: string;

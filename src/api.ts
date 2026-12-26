@@ -5,6 +5,7 @@ import type {
   Category,
   CategoryRule,
   GoldLot,
+  GoldPrice,
   ImportBatch,
   ImportPreviewRow,
   MonthSummary,
@@ -165,6 +166,7 @@ export const api = {
   deleteCash: (id: string) =>
     request<{ ok: boolean; balance: number }>(`/api/v1/cash/movements/${id}`, { method: "DELETE" }),
   gold: () => request<{ lots: GoldLot[]; totals: { grams: number; paid: number; avgPerGram: number; lots: number } }>("/api/v1/gold"),
+  goldPrice: () => request<{ price: GoldPrice | null }>("/api/v1/gold/price"),
   addGold: (body: Omit<GoldLot, "id" | "createdAt" | "pricePerGram">) =>
     request<GoldLot>("/api/v1/gold", { method: "POST", body: JSON.stringify(body) }),
   patchGold: (id: string, body: Partial<GoldLot>) =>

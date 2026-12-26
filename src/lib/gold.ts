@@ -96,3 +96,39 @@ export function goldTotals(lots: GoldLot[]): { grams: number; paid: number; avgP
     lots: lots.length,
   };
 }
+
+export const GRAMS_PER_TROY_OUNCE = 31.1034768;
+
+/** Share of fine gold in a purity label: "999.9", "22K (916)", "750" or "18K". Null when it can't be read. */
+export function purityShare(purity: string): number | null {
+  const text = purity.replace(",", ".");
+  const fineness = text.match(/(?<![\d.])(\d{3}(?:\.\d+)?)(?![\d.])/);
+  if (fineness) return Number(fineness[1]) / 1000;
+  const karat = text.match(/(?<![\d.])(\d{1,2})\s*(?:k|kt|karat)\b/i);
+  if (karat && Number(karat[1]) >= 1 && Number(karat[1]) <= 24) return Number(karat[1]) / 24;
+  return null;
+}
+
+/** What the gold in a purchase is worth at this price. Null when a piece has no readable purity. */
+export function lotValue(lot: GoldLot, perGram: number): number | null {
+  const pieces = lot.pieces?.length ? lot.pieces : [{ grams: lot.grams, purity: lot.purity }];
+  let fine = 0;
+  for (const piece of pieces) {
+    const share = purityShare(piece.purity);
+    if (share == null) return null;
+    fine += piece.grams * share;
+  }
+  return Math.round(fine * perGram * 100) / 100;
+}
+
+/** Everything at today's price; a purchase whose purity can't be read counts at what was paid. */
+export function goldValue(lots: GoldLot[], perGram: number): { value: number; atCost: number } {
+  let value = 0;
+  let atCost = 0;
+  for (const lot of lots) {
+    const now = lotValue(lot, perGram);
+    if (now == null) atCost += 1;
+    value += now ?? lot.totalPaid;
+  }
+  return { value: Math.round(value * 100) / 100, atCost };
+}

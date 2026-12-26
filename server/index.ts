@@ -9,6 +9,7 @@ import { parseBankCsv } from "../src/lib/parseSparkasse.ts";
 import { buildInsights } from "../src/lib/insights.ts";
 import { detectContracts } from "../src/lib/contracts.ts";
 import { defaultGeminiModel, enrichContractsWithAI, labelContractsFromCache, listGeminiModels } from "../src/lib/ai.ts";
+import { goldPrice } from "./goldPrice.ts";
 import { aiStatus, geminiApiKey, geminiConfig, setGeminiKey, setGeminiModel } from "./aiSettings.ts";
 import { buildForecast } from "../src/lib/forecast.ts";
 import { answerFinanceQuestion } from "../src/lib/ask.ts";
@@ -357,6 +358,7 @@ app.get("/api/v1", (_req, res) => {
       "PATCH /api/v1/cash/movements/:id  { amount?, date?, categoryId?, note? }",
       "DELETE /api/v1/cash/movements/:id",
       "GET /api/v1/gold",
+      "GET /api/v1/gold/price",
       "POST /api/v1/gold  { purchasedAt, pieces?: [{ grams, form?, purity?, note? }], grams?, purity?, form?, dealer?, invoiceRef?, totalPaid, note? }",
       "PATCH /api/v1/gold/:id",
       "DELETE /api/v1/gold/:id",
@@ -903,6 +905,10 @@ app.delete("/api/v1/cash/movements/:id", (req, res) => {
 app.get("/api/v1/gold", (_req, res) => {
   const lots = listGoldLots();
   res.json({ lots, totals: goldTotals(lots) });
+});
+
+app.get("/api/v1/gold/price", async (_req, res) => {
+  res.json({ price: await goldPrice() });
 });
 
 app.post("/api/v1/gold", (req, res) => {

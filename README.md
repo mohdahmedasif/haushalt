@@ -66,6 +66,8 @@ A browser is paired once with the admin key, then each person unlocks their prof
 
 ## Privacy
 
+If you have gold recorded, the server asks gold-api.com for the current gold price. Nothing about you or your holdings is sent.
+
 Your books stay in `data/`, which git ignores. Never commit or share a bank CSV, a database file, a backup or `.env`, and never paste IBANs or bookings into an issue.
 
 ## Contributing

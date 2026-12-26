@@ -1,6 +1,6 @@
-import { goldTotals } from "./gold";
+import { goldTotals, goldValue } from "./gold";
 import { allLoanOrigins, buildLending, loanOriginStatus, originKind } from "./lending";
-import type { Category, GoldLot, Person, Transaction } from "../types";
+import type { Category, GoldLot, GoldPrice, Person, Transaction } from "../types";
 
 export type WorthKey = "bank" | "cash" | "savings" | "owed" | "refunds" | "gold";
 
@@ -43,7 +43,7 @@ export function savingsPutAside(transactions: Transaction[], categories: Categor
   return Math.max(0, round2(-total));
 }
 
-/** Everything you have: bank, cash, savings, money owed back and gold at what you paid. */
+/** Everything you have: bank, cash, savings, money owed back and gold (at today's price when known). */
 export function buildWorth({
   bankBalance,
   cashOnHand,
@@ -51,6 +51,7 @@ export function buildWorth({
   categories,
   people,
   goldLots,
+  goldPrice = null,
 }: {
   bankBalance: number | null;
   cashOnHand: number;
@@ -58,6 +59,7 @@ export function buildWorth({
   categories: Category[];
   people: Person[];
   goldLots: GoldLot[];
+  goldPrice?: GoldPrice | null;
 }): Worth {
   const owedRows = buildLending(people, transactions).filter((row) => row.outstanding > 0.005);
   const owed = owedRows.reduce((sum, row) => sum + row.outstanding, 0);
@@ -97,8 +99,8 @@ export function buildWorth({
     {
       key: "gold",
       label: "Gold",
-      value: gold.paid,
-      caption: gold.lots ? "At what you paid" : "None recorded",
+      value: goldPrice ? goldValue(goldLots, goldPrice.perGram).value : gold.paid,
+      caption: !gold.lots ? "None recorded" : goldPrice ? "At the current gold price" : "At what you paid",
       path: "/gold",
     },
   ];

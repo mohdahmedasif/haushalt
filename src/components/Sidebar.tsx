@@ -87,6 +87,7 @@ export function Sidebar({
   return (
     <>
       <Brand />
+      {worth && <WorthMini worth={worth} onOpen={() => onNavigate("/")} />}
       <Menu
         mode="inline"
         selectedKeys={[pathname === "/" ? PATHS.overview : pathname]}
@@ -94,7 +95,6 @@ export function Sidebar({
         onClick={({ key }) => onNavigate(key)}
         className="app-menu"
       />
-      {worth && <WorthMini worth={worth} onOpen={() => onNavigate("/")} />}
       <div className="app-sidebar-foot">
         <div className="app-sidebar-profile">{profile.name}</div>
         <Button type="text" size="small" icon={<LockOutlined />} onClick={() => void lockNow()}>

@@ -9,6 +9,7 @@ import type {
   Category,
   CategoryRule,
   GoldLot,
+  GoldPrice,
   ImportBatch,
   Person,
   Transaction,
@@ -45,6 +46,7 @@ export function App() {
   const [onboarded, setOnboarded] = useState(true);
   const [cashMovements, setCashMovements] = useState<CashMovement[]>([]);
   const [goldLots, setGoldLots] = useState<GoldLot[]>([]);
+  const [goldPrice, setGoldPrice] = useState<GoldPrice | null>(null);
   const [contractRows, setContractRows] = useState<DetectedContract[]>([]);
   const [contractProvider, setContractProvider] = useState("local-pattern-model");
   const [contractsBusy, setContractsBusy] = useState(false);
@@ -78,11 +80,18 @@ export function App() {
     setContractRows(contracts.contracts);
     setContractProvider(contracts.provider);
     setReady(true);
+    // Comes from the internet, so never hold up the app for it.
+    if (gold.lots.length) {
+      api.goldPrice().then(
+        ({ price }) => setGoldPrice(price),
+        () => {},
+      );
+    }
   }, []);
 
   const worth = useMemo(
-    () => buildWorth({ bankBalance, cashOnHand: cashBalance, transactions, categories, people, goldLots }),
-    [bankBalance, cashBalance, transactions, categories, people, goldLots],
+    () => buildWorth({ bankBalance, cashOnHand: cashBalance, transactions, categories, people, goldLots, goldPrice }),
+    [bankBalance, cashBalance, transactions, categories, people, goldLots, goldPrice],
   );
 
   useEffect(() => {
@@ -172,6 +181,7 @@ export function App() {
           element={
             <GoldPage
               lots={goldLots}
+              price={goldPrice}
               onAdd={async (body) => {
                 await api.addGold(body);
                 await reload();

@@ -8,6 +8,8 @@ import {
   formatGrams,
   goldFormLabel,
   goldTotals,
+  goldValue,
+  lotValue,
   newGoldPieceId,
   piecesGrams,
   GOLD_FORMS,
@@ -18,7 +20,7 @@ import { Money } from "../ui/Money";
 import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { EmptyState } from "../ui/EmptyState";
-import type { GoldForm, GoldLot, GoldPiece } from "../types";
+import type { GoldForm, GoldLot, GoldPiece, GoldPrice } from "../types";
 
 type DraftPiece = {
   key: string;
@@ -88,16 +90,20 @@ function draftPieces(draft: Draft): GoldPiece[] {
 
 export function GoldPage({
   lots,
+  price,
   onAdd,
   onPatch,
   onDelete,
 }: {
   lots: GoldLot[];
+  price: GoldPrice | null;
   onAdd: (body: Omit<GoldLot, "id" | "createdAt" | "pricePerGram"> & { pricePerGram?: number }) => Promise<void>;
   onPatch: (id: string, body: Partial<GoldLot>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) {
   const totals = useMemo(() => goldTotals(lots), [lots]);
+  const now = useMemo(() => (price && lots.length ? goldValue(lots, price.perGram) : null), [price, lots]);
+  const gain = now ? Math.round((now.value - totals.paid) * 100) / 100 : 0;
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -181,17 +187,41 @@ export function GoldPage({
 
       <div className="page-hero cols-3">
         <div className="hero-panel">
-          <div className="stat-label">Holdings</div>
-          <div className="stat-value hero">{formatGrams(totals.grams)}</div>
+          <div className="stat-label">{now ? "Worth now" : "Holdings"}</div>
+          <div className="stat-value hero">{now ? formatEur(now.value) : formatGrams(totals.grams)}</div>
           <div className="stat-caption">
+            {now && `${formatGrams(totals.grams)} · `}
             {totals.lots ? `${totals.lots} purchase${totals.lots === 1 ? "" : "s"}` : "Nothing recorded yet"}
+            {price && now && (
+              <>
+                <br />
+                Fine gold {formatEur(price.perGram)}/g · {dayjs(price.asOf).format("D MMM, HH:mm")}. Dealers usually pay
+                a little less.
+              </>
+            )}
+            {now && now.atCost > 0 && (
+              <>
+                <br />
+                {now.atCost} purchase{now.atCost === 1 ? "" : "s"} without a readable purity counted at what you paid.
+              </>
+            )}
+            {!price && totals.lots > 0 && (
+              <>
+                <br />
+                The current gold price isn't available right now.
+              </>
+            )}
           </div>
         </div>
-        <StatCard label="Paid" value={<Money value={totals.paid} absolute />} caption="What you spent in total" />
+        <StatCard label="Paid" value={<Money value={totals.paid} absolute />} caption={`${formatEur(totals.avgPerGram)}/g on average`} />
         <StatCard
-          label="Average"
-          value={totals.grams > 0 ? `${formatEur(totals.avgPerGram)}/g` : "—"}
-          caption="Cost per gram overall"
+          label="Gain or loss"
+          value={now ? <Money value={gain} /> : "—"}
+          caption={
+            now && totals.paid > 0
+              ? `${gain >= 0 ? "+" : "−"}${Math.abs((gain / totals.paid) * 100).toFixed(1).replace(".", ",")}% since you bought`
+              : "Needs the current gold price"
+          }
         />
       </div>
 
@@ -253,6 +283,15 @@ export function GoldPage({
                 align: "right",
                 width: 130,
                 render: (_, lot) => formatEur(lot.totalPaid),
+              },
+              {
+                title: "Now",
+                align: "right",
+                width: 130,
+                render: (_, lot) => {
+                  const value = price ? lotValue(lot, price.perGram) : null;
+                  return value == null ? "—" : formatEur(value);
+                },
               },
               {
                 title: "€/g",
