@@ -2352,42 +2352,6 @@ body,
   }
 }
 
-.worth-mini {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 8px 12px 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--primary-soft);
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.worth-mini:hover {
-  border-color: var(--border-strong);
-}
-
-.worth-mini-label {
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.worth-mini-value {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.worth-mini-caption {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .gemini-row {
   display: flex;
   flex-wrap: wrap;

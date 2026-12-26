@@ -64,19 +64,3 @@ export function WorthBanner({
     </section>
   );
 }
-
-/** One-line total for the sidebar, so it shows on every page. */
-export function WorthMini({ worth, onOpen }: { worth: Worth; onOpen: () => void }) {
-  return (
-    <button type="button" className="worth-mini" onClick={onOpen}>
-      <span className="worth-mini-label">Everything you have</span>
-      <span className="worth-mini-value money">{formatEur(worth.total)}</span>
-      <span className="worth-mini-caption">
-        {worth.parts
-          .filter((part) => part.key === "bank" || part.key === "cash")
-          .map((part) => `${part.label} ${formatEur(part.value)}`)
-          .join(" · ")}
-      </span>
-    </button>
-  );
-}

@@ -133,7 +133,7 @@ export function App() {
 
   return (
     <Routes>
-      <Route element={<AppShell worth={worth} />}>
+      <Route element={<AppShell />}>
         <Route
           path="/"
           element={
