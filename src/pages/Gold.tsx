@@ -190,15 +190,13 @@ export function GoldPage({
           <div className="stat-label">{now ? "Worth now" : "Holdings"}</div>
           <div className="stat-value hero">{now ? formatEur(now.value) : formatGrams(totals.grams)}</div>
           <div className="stat-caption">
-            {now && `${formatGrams(totals.grams)} · `}
-            {totals.lots ? `${totals.lots} purchase${totals.lots === 1 ? "" : "s"}` : "Nothing recorded yet"}
-            {price && now && (
-              <>
-                <br />
-                Fine gold {formatEur(price.perGram)}/g · {dayjs(price.asOf).format("D MMM, HH:mm")}. Dealers usually pay
-                a little less.
-              </>
-            )}
+            {price && now
+              ? `${formatGrams(totals.grams)} · ${formatEur(price.perGram)}/g`
+              : totals.lots
+                ? `${totals.lots} purchase${totals.lots === 1 ? "" : "s"}`
+                : "Nothing recorded yet"}
+            {/* Only worth saying when the price is old. */}
+            {price && now && dayjs().diff(price.asOf, "hour") >= 24 && ` · price from ${dayjs(price.asOf).format("D MMM")}`}
             {now && now.atCost > 0 && (
               <>
                 <br />

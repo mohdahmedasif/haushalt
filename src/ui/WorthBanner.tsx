@@ -57,7 +57,7 @@ export function WorthBanner({
             <span className="worth-part-value money" style={part.value < 0 ? { color: "var(--negative)" } : undefined}>
               {formatEur(part.value)}
             </span>
-            <span className="worth-part-caption">{part.caption}</span>
+            {part.caption && <span className="worth-part-caption">{part.caption}</span>}
           </button>
         ))}
       </div>

@@ -8,7 +8,7 @@ export interface WorthPart {
   key: WorthKey;
   label: string;
   value: number;
-  /** Short note on where the number comes from. */
+  /** Only what the label and number do not already say; may be empty. */
   caption: string;
   /** Page that explains the number. */
   path: string;
@@ -73,34 +73,34 @@ export function buildWorth({
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
   const parts: WorthPart[] = [
-    { key: "bank", label: "Bank", value: round2(bankBalance ?? 0), caption: "Girokonto", path: "/transactions" },
-    { key: "cash", label: "Cash", value: round2(cashOnHand), caption: "In your wallet", path: "/cash" },
+    { key: "bank", label: "Bank", value: round2(bankBalance ?? 0), caption: "", path: "/transactions" },
+    { key: "cash", label: "Cash", value: round2(cashOnHand), caption: "", path: "/cash" },
     {
       key: "savings",
       label: "Savings",
       value: savings,
-      caption: "Moved to savings and investments",
+      caption: "Amount put in",
       path: "/year",
     },
     {
       key: "owed",
       label: "Owed to you",
       value: round2(owed),
-      caption: owedRows.length ? plural(owedRows.length, "person", "people") : "Nobody",
+      caption: owedRows.length ? plural(owedRows.length, "person", "people") : "",
       path: "/people",
     },
     {
       key: "refunds",
       label: "Refunds due",
       value: round2(refundTotal),
-      caption: refunds.length ? plural(refunds.length, "refund", "refunds") + " open" : "None open",
+      caption: refunds.length ? plural(refunds.length, "refund", "refunds") + " open" : "",
       path: "/refunds",
     },
     {
       key: "gold",
       label: "Gold",
       value: goldPrice ? goldValue(goldLots, goldPrice.perGram).value : gold.paid,
-      caption: !gold.lots ? "None recorded" : goldPrice ? "At the current gold price" : "At what you paid",
+      caption: gold.lots && !goldPrice ? "At what you paid" : "",
       path: "/gold",
     },
   ];
