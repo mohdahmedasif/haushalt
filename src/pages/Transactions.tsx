@@ -491,7 +491,7 @@ export function TransactionsPage({
   );
 }
 
-const SOURCE_LABEL: Record<Transaction["source"], string> = { bank: "Bank", cash: "Cash", old: "Old loan" };
+const SOURCE_LABEL: Record<Transaction["source"], string> = { bank: "Bank", cash: "Cash", old: "Earlier loan" };
 
 function TxFlags({
   tx,
@@ -542,7 +542,7 @@ function TxFlags({
   if (tx.notes) flags.push({ label: "Note" });
   if (tx.excluded) flags.push({ label: "Excluded" });
   if (tx.source === "cash") flags.push({ label: "Cash" });
-  if (tx.source === "old") flags.push({ label: "Old loan" });
+  if (tx.source === "old") flags.push({ label: "Earlier loan" });
   if (!flags.length) return null;
   return (
     <div className="tx-flags">
@@ -679,12 +679,12 @@ function BookingDetail({
 
       {oldLoan && onDeleteOldLoan && (
         <Popconfirm
-          title="Delete this old loan?"
+          title="Delete this earlier loan?"
           description="Paybacks linked to it stay, but are no longer linked."
           okText="Delete"
           onConfirm={() => void onDeleteOldLoan()}
         >
-          <Button danger>Delete old loan</Button>
+          <Button danger>Delete earlier loan</Button>
         </Popconfirm>
       )}
 

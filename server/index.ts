@@ -697,7 +697,7 @@ app.post("/api/v1/old-loans", (req, res) => {
   }
   const latest = lastDayBeforeBooks(listTransactions());
   if (latest && date > latest) {
-    res.status(400).json({ error: "Your bank bookings cover that date. Link the booking instead of adding an old loan." });
+    res.status(400).json({ error: "Your bank bookings cover that date. Link the booking instead of adding an earlier loan." });
     return;
   }
   const id = crypto.randomUUID();
@@ -708,8 +708,8 @@ app.post("/api/v1/old-loans", (req, res) => {
     bookingDate: date,
     valueDate: date,
     month: monthKey(date),
-    bookingText: "Old loan",
-    purpose: note || "Old loan",
+    bookingText: "Earlier loan",
+    purpose: note || "Earlier loan",
     counterparty: person.name,
     iban: "",
     bic: "",
@@ -739,7 +739,7 @@ app.post("/api/v1/old-loans", (req, res) => {
 
 app.delete("/api/v1/old-loans/:id", (req, res) => {
   if (getTransaction(req.params.id)?.source !== "old") {
-    res.status(404).json({ error: "Old loan not found" });
+    res.status(404).json({ error: "Earlier loan not found" });
     return;
   }
   detachPaybacks(req.params.id);

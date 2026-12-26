@@ -77,11 +77,11 @@ export function ManagePeople({
       title="Everyone"
       padded={false}
       extra={
-        <span className="people-actions">
-          <Button size="small" onClick={() => setAddingLoan(true)}>
-            Add old loan
+        <span className="people-head-actions">
+          <Button onClick={() => setAddingLoan(true)}>
+            Add earlier loan
           </Button>
-          <Button size="small" type="primary" onClick={() => setAdding(true)}>
+          <Button type="primary" onClick={() => setAdding(true)}>
             Add person
           </Button>
         </span>
@@ -289,7 +289,7 @@ function AddOldLoan({
   return (
     <Modal
       open
-      title="Add old loan"
+      title="Add earlier loan"
       okText="Save and link paybacks"
       okButtonProps={{ disabled: !wanted || !amount, loading: busy }}
       onCancel={onClose}

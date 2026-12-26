@@ -1983,6 +1983,13 @@ body,
   align-items: center;
 }
 
+.people-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .people-open .money {
   font-weight: 600;
 }
