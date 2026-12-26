@@ -36,7 +36,6 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
     "antd": "^6.7.1",
-    "cors": "^2.8.5",
     "dayjs": "^1.11.23",
     "express": "^5.1.0",
     "react": "^19.3.1",
@@ -45,7 +44,6 @@
     "recharts": "^2.15.4"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/node": "^26.6.6",
     "@types/react": "^19.1.12",

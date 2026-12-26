@@ -46,7 +46,7 @@ body,
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 28px 24px 16px;
+  padding: 20px 24px 8px;
 }
 
 .app-brand-mark {
@@ -123,14 +123,21 @@ body,
 .app-menu.ant-menu {
   background: transparent;
   border-inline-end: 0 !important;
-  padding-bottom: 24px;
+  padding-bottom: 12px;
 }
 
 .app-menu .ant-menu-item-group-title {
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 16px 22px 6px;
+  padding: 12px 22px 4px;
+}
+
+/* Compact enough that the whole menu fits a laptop screen without scrolling. */
+.app-menu .ant-menu-item {
+  height: 36px;
+  line-height: 36px;
+  margin-block: 2px;
 }
 
 .app-sidebar-foot {
@@ -138,7 +145,7 @@ body,
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 12px 16px 24px;
+  padding: 10px 16px 12px;
   border-top: 1px solid var(--border);
 }
 
@@ -250,7 +257,7 @@ body,
   margin-top: 8px;
   color: var(--muted);
   font-size: 14px;
-  max-width: 52ch;
+  max-width: 90ch;
   line-height: 1.5;
 }
 
@@ -278,6 +285,11 @@ body,
   align-items: baseline;
   gap: 12px;
   padding: 18px 22px 0;
+}
+
+.section-card-head:has(+ .flush) {
+  align-items: center;
+  padding: 16px 16px 14px;
 }
 
 .section-card-head h2 {
@@ -391,7 +403,6 @@ body,
   line-height: 1.45;
 }
 
-.hero-row,
 .page-hero {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -518,32 +529,20 @@ body,
   gap: 10px 12px;
 }
 
-.insight-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  align-self: start;
-  margin-top: 2px;
+.insight-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--border-strong);
 }
 
-.insight-chip.ok {
-  background: var(--primary-soft);
-  color: var(--primary);
+.insight-dot.ok {
+  background: var(--primary);
 }
 
-.insight-chip.watch {
-  background: #f8ead6;
-  color: var(--warning);
-}
-
-.insight-chip.info {
-  background: #eeeae3;
-  color: var(--muted);
+.insight-dot.watch {
+  background: var(--warning);
 }
 
 .insight-title {
@@ -634,7 +633,7 @@ body,
 }
 
 .tx-table .tx-col-date {
-  width: 88px;
+  width: 112px;
 }
 
 .tx-table .tx-col-payee {
@@ -642,7 +641,7 @@ body,
 }
 
 .tx-table .tx-col-cat {
-  width: 188px;
+  width: 214px;
 }
 
 .tx-table .tx-col-money {
@@ -671,30 +670,6 @@ body,
 .tx-table-footer {
   text-align: center;
   padding: 10px 12px;
-}
-
-.tx-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-  padding: 14px 18px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-}
-
-.tx-summary .stat-label {
-  display: block;
-  margin-bottom: 4px;
-}
-
-.tx-summary strong {
-  font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
 }
 
 .tx-flags {
@@ -1313,37 +1288,6 @@ body,
   padding-top: 12px;
 }
 
-.drawer-hero {
-  margin: 4px 0 8px;
-}
-
-.drawer-hero .stat-value {
-  font-size: 36px;
-}
-
-.drawer-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.drawer-meta-row span {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin-bottom: 2px;
-}
-
-.drawer-meta-row div {
-  font-size: 13px;
-  line-height: 1.45;
-  word-break: break-word;
-}
-
 .save-bar {
   position: sticky;
   bottom: 16px;
@@ -1759,7 +1703,6 @@ body,
     padding-right: 16px;
   }
 
-  .hero-row,
   .page-hero,
   .page-hero.split-row {
     grid-template-columns: 1fr;
@@ -1814,10 +1757,6 @@ body,
 
   .cash-line {
     grid-template-columns: 72px 1fr auto;
-  }
-
-  .tx-summary {
-    grid-template-columns: 1fr 1fr;
   }
 
 }
@@ -2220,6 +2159,11 @@ body,
   text-overflow: ellipsis;
 }
 
+.no-budget {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .home-spend-amount {
   text-align: right;
   white-space: nowrap;
@@ -2377,4 +2321,58 @@ body,
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 16px 24px;
+}
+
+.settings-row > button {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 900px) {
+  .settings-row {
+    flex-wrap: nowrap;
+  }
+}
+
+/* Phones: number cards side by side, and tables that can be swiped instead of being cut off. */
+@media (max-width: 600px) {
+  .stats-grid,
+  .stats-grid.cols-3,
+  .page-hero.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .page-hero.cols-3 > .hero-panel,
+  .stats-grid.cols-3 > .stat-card:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .stat-card {
+    padding: 14px 16px;
+  }
+
+  .stat-card .stat-value {
+    font-size: 20px;
+  }
+
+  .hero-panel {
+    padding: 18px 18px;
+  }
+
+  .stat-value.hero {
+    font-size: 32px;
+  }
+
+  /* The logo is enough next to the month picker. */
+  .app-header-mark + .app-header-month {
+    display: none;
+  }
+
+  .section-card-body.flush .ant-table-content {
+    overflow-x: auto;
+  }
+
+  .section-card-body.flush .ant-table-content > table {
+    min-width: 620px;
+  }
 }

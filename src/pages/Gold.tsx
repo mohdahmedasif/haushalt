@@ -211,7 +211,7 @@ export function GoldPage({
             )}
           </div>
         </div>
-        <StatCard label="Paid" value={<Money value={totals.paid} absolute />} caption={`${formatEur(totals.avgPerGram)}/g on average`} />
+        <StatCard label="Paid" value={formatEur(totals.paid)} caption={`${formatEur(totals.avgPerGram)}/g on average`} />
         <StatCard
           label="Gain or loss"
           value={now ? <Money value={gain} /> : "—"}
@@ -235,7 +235,7 @@ export function GoldPage({
             rowKey="id"
             dataSource={[...lots].sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt))}
             pagination={false}
-            scroll={{ x: 720 }}
+            scroll={{ x: 640 }}
             rowClassName={(lot) => (lot.id === editingId ? "gold-row-editing" : "")}
             columns={[
               {

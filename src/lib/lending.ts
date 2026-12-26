@@ -1,3 +1,4 @@
+import { round2 } from "./money";
 import type { LoanLink, Person, Transaction } from "../types";
 
 export interface LendingLine {
@@ -160,25 +161,6 @@ export function looksLikeLoanIn(tx: Pick<Transaction, "amount" | "purpose" | "bo
   return REPAID_PURPOSE.test(`${tx.purpose || ""} ${tx.bookingText || ""}`);
 }
 
-export function repairLoanPatch(
-  tx: Transaction,
-  _personHasLent: boolean,
-): Partial<Transaction> | null {
-  if (tx.loanOriginId || tx.splits.length) return null;
-  if (NOT_A_LOAN.test(tx.purpose) && (tx.categoryId === "loan_out" || tx.categoryId === "loan_in")) {
-    return {
-      categoryId: tx.amount > 0 ? "reimbursement" : "miscellaneous",
-      loanDirection: null,
-      loanOriginId: null,
-      reimburseAmount: 0,
-    };
-  }
-  if (!tx.categoryId && looksLikeLoanOut(tx)) {
-    return { categoryId: "loan_out", loanDirection: "lent", loanOriginId: null, reimburseAmount: Math.abs(tx.amount) };
-  }
-  return null;
-}
-
 /** How much of an outgoing booking is to be reimbursed. */
 export function lentPortion(tx: Transaction): number {
   if (tx.excluded || tx.amount >= 0) return 0;
@@ -187,12 +169,6 @@ export function lentPortion(tx: Transaction): number {
 
 function personLentPortion(tx: Transaction): number {
   return originKind(tx) === "lent" ? lentPortion(tx) : 0;
-}
-
-/** The linked part of an incoming payment, over all the bookings it pays back. */
-export function repaidPortion(tx: Transaction): number {
-  if (tx.excluded || tx.amount <= 0) return 0;
-  return linkedTotal(tx);
 }
 
 /** Received paybacks per outgoing booking id. */
@@ -325,7 +301,7 @@ export function paybackCategory(origin: Transaction): string {
 
 export const PAYBACK_CATEGORIES = new Set(["loan_in", "reimbursement"]);
 
-export function attachReturnPatch(origin: Transaction): Partial<Transaction> {
+function attachReturnPatch(origin: Transaction): Partial<Transaction> {
   return {
     loanOriginId: origin.id,
     categoryId: paybackCategory(origin),
@@ -351,7 +327,7 @@ export function addLinkPatch(incoming: Transaction, origin: Transaction, amount:
   return linkPaybackPatch(links, ledger);
 }
 
-export function detachReturnPatch(tx: Transaction): Partial<Transaction> {
+function detachReturnPatch(tx: Transaction): Partial<Transaction> {
   return {
     loanOriginId: null,
     loanLinks: [],
@@ -542,10 +518,6 @@ function line(tx: Transaction, direction: "lent" | "repaid", amount: number): Le
     direction,
     purpose: tx.purpose || tx.bookingText,
   };
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 function shiftDays(isoDate: string, days: number): string {

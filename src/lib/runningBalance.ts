@@ -1,8 +1,5 @@
+import { round2 } from "./money";
 import type { Transaction } from "../types";
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 export function bankChronological(transactions: Transaction[]): Transaction[] {
   return transactions
@@ -28,15 +25,3 @@ export function runningBalanceById(transactions: Transaction[], openingBalance =
   return map;
 }
 
-export function latestBankBalance(
-  transactions: Transaction[],
-  openingBalance = 0,
-  openingDate: string | null = null,
-): { balance: number; asOf: string | null } {
-  const rows = bankChronological(transactions);
-  let balance = round2(openingBalance);
-  if (rows.length === 0) return { balance, asOf: openingDate };
-  for (const tx of rows) balance = round2(balance + tx.amount);
-  const last = rows[rows.length - 1];
-  return { balance, asOf: last.valueDate || last.bookingDate || openingDate };
-}

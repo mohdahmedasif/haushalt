@@ -29,21 +29,6 @@ export function buildFingerprint(input: {
   return hash(parts.join("\u001f"));
 }
 
-export function buildSoftKey(input: {
-  bookingDate: string;
-  valueDate?: string;
-  counterparty: string;
-  iban: string;
-  amount: number;
-}): string {
-  return [
-    input.valueDate || input.bookingDate,
-    normalize(input.counterparty),
-    normalize(input.iban),
-    String(cents(input.amount)),
-  ].join("\u001f");
-}
-
 function hash(value: string): string {
   let h1 = 0x811c9dc5;
   let h2 = 0x811c9dc5 ^ 0xabcdef01;

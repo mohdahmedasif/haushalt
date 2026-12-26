@@ -23,7 +23,6 @@ export type CategoryPatch = {
 };
 
 export type NewCategory = { name: string; kind: "expense" | "income" | "savings"; budget?: number };
-import type { AskAnswer } from "./lib/ask";
 import type { DetectedContract } from "./lib/contracts";
 
 /** A failed request, with the server's machine-readable code and any extra fields it sent. */
@@ -209,9 +208,4 @@ export const api = {
       method: "POST",
     }),
   forecast: () => request<Forecast>("/api/v1/forecast"),
-  ask: (question: string, month?: string) =>
-    request<AskAnswer>("/api/v1/ask", {
-      method: "POST",
-      body: JSON.stringify({ question, month }),
-    }),
 };

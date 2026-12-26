@@ -224,6 +224,9 @@ export interface MonthSummary {
   saved: number;
   leftover: number;
   uncategorized: number;
+  /** Money in and out this month that has no category yet. */
+  untaggedIn: number;
+  untaggedOut: number;
   cashOnHand: number;
   bankBalance: number | null;
   bankBalanceAsOf: string | null;

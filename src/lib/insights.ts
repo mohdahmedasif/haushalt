@@ -1,8 +1,9 @@
-import { monthKey } from "./dates";
+import { formatEur, round2 } from "./money";
+import { firstBookedMonth, monthKey, monthsBetween } from "./dates";
 import type { Category, Transaction } from "../types";
 
 /** Trade Republic BIC prefix — used only to flag possible investment transfers for review. */
-export const TRADE_REPUBLIC_BIC = "TRBKDEBB";
+const TRADE_REPUBLIC_BIC = "TRBKDEBB";
 
 export type InsightSeverity = "info" | "watch" | "ok";
 
@@ -76,7 +77,7 @@ export function buildInsights(
   const investmentCat = categories.find((c) => c.id === "investment");
   const monthlyBudget = investmentCat?.budget ?? 0;
   const yearBudget = round2(monthlyBudget * 12);
-  const monthsElapsed = monthsElapsedInYear(year, now);
+  const monthsElapsed = monthsElapsedInYear(year, now, transactions);
   const paceTarget = round2(monthlyBudget * monthsElapsed);
 
   const taxfixAll = inYear.filter(isTaxfix);
@@ -111,15 +112,12 @@ export function buildInsights(
     monthsElapsed,
     spentYtd,
     paceTarget,
-    yearBudget,
     monthlyBudget,
-    savingsYtd,
     filingNet,
     returnsReceived,
     byAssessment,
     possibleTradeRepublic,
     inYear,
-    now,
   });
 
   return {
@@ -153,12 +151,12 @@ export function buildInsights(
   };
 }
 
-export function isTradeRepublic(tx: Pick<Transaction, "iban" | "bic">): boolean {
+function isTradeRepublic(tx: Pick<Transaction, "iban" | "bic">): boolean {
   const bic = tx.bic.replace(/\s/g, "").toUpperCase();
   return bic.startsWith(TRADE_REPUBLIC_BIC);
 }
 
-export function extractAssessmentYear(purpose: string): number | null {
+function extractAssessmentYear(purpose: string): number | null {
   const m = purpose.match(/EST[- ]?VERANL\.?\s*(\d{2,4})/i);
   if (!m) return null;
   let y = Number(m[1]);
@@ -166,7 +164,7 @@ export function extractAssessmentYear(purpose: string): number | null {
   return y;
 }
 
-export function extractSteuernummer(purpose: string): string | null {
+function extractSteuernummer(purpose: string): string | null {
   const m = purpose.match(/(\d{3}\/\d{3}\/\d{5})/);
   return m?.[1] ?? null;
 }
@@ -193,10 +191,13 @@ function yearOf(tx: Transaction): number {
   return Number.isFinite(y) ? y : 0;
 }
 
-function monthsElapsedInYear(year: number, now: Date): number {
-  if (now.getFullYear() > year) return 12;
-  if (now.getFullYear() < year) return 0;
-  return now.getMonth() + 1;
+/** Months of this year so far, not counting any from before the books began. */
+function monthsElapsedInYear(year: number, now: Date, transactions: Transaction[]): number {
+  const first = firstBookedMonth(transactions);
+  if (!first || now.getFullYear() < year) return 0;
+  const start = first > `${year}-01` ? first : `${year}-01`;
+  const end = now.getFullYear() > year ? `${year}-12` : `${year}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return monthsBetween(start, end).length;
 }
 
 function mergeAssessments(rows: Transaction[]): AssessmentRefund[] {
@@ -274,154 +275,73 @@ function buildNotes(input: {
   monthsElapsed: number;
   spentYtd: number;
   paceTarget: number;
-  yearBudget: number;
   monthlyBudget: number;
-  savingsYtd: number;
   filingNet: number;
   returnsReceived: number;
   byAssessment: AssessmentRefund[];
   possibleTradeRepublic: InsightLine[];
   inYear: Transaction[];
-  now: Date;
 }): InsightNote[] {
+  if (!input.inYear.length) return [];
   const notes: InsightNote[] = [];
-  const gap = round2(input.paceTarget - input.spentYtd);
-  const paceLabel = input.monthlyBudget > 0 ? `${fmt(input.monthlyBudget)} / month` : "your investment budget";
+  const add = (id: string, severity: InsightSeverity, title: string, body: string) =>
+    notes.push({ id, severity, title, body });
 
-  if (input.monthsElapsed === 0) {
-    notes.push({
-      id: "invest-empty-year",
-      severity: "info",
-      title: "No months elapsed yet",
-      body: `Your investment budget is ${fmt(input.monthlyBudget)} / month (${fmt(input.yearBudget)} / year).`,
-    });
-  } else if (input.monthlyBudget <= 0) {
-    notes.push({
-      id: "invest-no-budget",
-      severity: "info",
-      title: "No investment monthly budget set",
-      body: `Booked ${fmt(input.spentYtd)} in ${input.year}. Set a budget on the Investment category to track pace.`,
-    });
-  } else if (Math.abs(gap) < 1) {
-    notes.push({
-      id: "invest-on-pace",
-      severity: "ok",
-      title: "Investment is on pace",
-      body: `Booked ${fmt(input.spentYtd)} vs ${fmt(input.paceTarget)} after ${input.monthsElapsed} months.`,
-    });
-  } else if (gap > 0) {
-    notes.push({
-      id: "invest-behind",
-      severity: "watch",
-      title: `Investment is ${fmt(gap)} behind the monthly pace`,
-      body: `Target is ${paceLabel}. Booked ${fmt(input.spentYtd)} in ${input.year} so far (${fmt(input.paceTarget)} if you had put aside ${fmt(input.monthlyBudget)} each month). This is a budget gap, not a recommendation to buy anything.`,
-    });
-  } else {
-    notes.push({
-      id: "invest-ahead",
-      severity: "info",
-      title: `Investment is ${fmt(-gap)} ahead of the monthly pace`,
-      body: `Booked ${fmt(input.spentYtd)} vs ${fmt(input.paceTarget)} after ${input.monthsElapsed} months. Year budget is still ${fmt(input.yearBudget)}.`,
-    });
+  const gap = round2(input.paceTarget - input.spentYtd);
+  if (input.monthsElapsed > 0 && input.monthlyBudget > 0) {
+    const booked = `${formatEur(input.spentYtd)} put in over ${input.monthsElapsed} month${input.monthsElapsed === 1 ? "" : "s"}. Your budget is ${formatEur(input.monthlyBudget)} a month.`;
+    if (gap >= 1) add("invest-behind", "watch", `Investing is ${formatEur(gap)} behind your budget`, booked);
+    else if (gap <= -1) add("invest-ahead", "ok", `Investing is ${formatEur(-gap)} ahead of your budget`, booked);
+    else add("invest-on-pace", "ok", "Investing is on budget", booked);
   }
 
-  const possibleSum = round2(input.possibleTradeRepublic.reduce((s, l) => s + Math.abs(l.amount), 0));
-  if (input.possibleTradeRepublic.length) {
-    notes.push({
-      id: "tr-review",
-      severity: "watch",
-      title: `${input.possibleTradeRepublic.length} Trade Republic transfers need a human check`,
-      body: `BIC ${TRADE_REPUBLIC_BIC} matched ${input.possibleTradeRepublic.length} outgoing booking(s) not tagged Investment (total ${fmt(possibleSum)}). Confirm on Transactions — the app will not auto-tag them.`,
-    });
+  const possible = input.possibleTradeRepublic;
+  if (possible.length) {
+    const sum = round2(possible.reduce((total, line) => total + Math.abs(line.amount), 0));
+    add(
+      "tr-review",
+      "watch",
+      `${possible.length} Trade Republic transfer${possible.length === 1 ? " is" : "s are"} not tagged Investment`,
+      `${formatEur(sum)} in total. Tag them in Bookings if they are investments.`,
+    );
   }
 
   if (input.returnsReceived > 0) {
-    const years = input.byAssessment
-      .map((a) => a.assessmentYear)
-      .filter((y): y is number => y != null)
-      .join(", ");
-    notes.push({
-      id: "tax-refund",
-      severity: "ok",
-      title: `${fmt(input.returnsReceived)} came back from Finanzamt in ${input.year}`,
-      body: `Net of Taxfix fees (${fmt(input.filingNet)}) that is ${fmt(input.returnsReceived - input.filingNet)}. Assessment year(s) on the purpose line: ${years || "not printed"}. Your Steuernummer appears on those credits — keep the Bescheid.`,
-    });
+    const years = [...new Set(input.byAssessment.map((a) => a.assessmentYear).filter((y) => y != null))].join(", ");
+    const fees = input.filingNet > 0 ? `${formatEur(input.returnsReceived - input.filingNet)} after Taxfix fees. ` : "";
+    add(
+      "tax-refund",
+      "ok",
+      `${formatEur(input.returnsReceived)} tax refund in ${input.year}`,
+      `${fees}${years ? `For tax year ${years}.` : ""}`.trim(),
+    );
   } else if (input.filingNet > 0) {
-    notes.push({
-      id: "taxfix-only",
-      severity: "info",
-      title: `Taxfix fees of ${fmt(input.filingNet)} this year, no Finanzamt credit yet`,
-      body: "Refunds often arrive months after filing. Match them to EST-VERANL. on the purpose when they land.",
-    });
-  }
-
-  const offices = [...new Set(input.byAssessment.map((a) => a.finanzamt).filter(Boolean))];
-  if (offices.length > 1) {
-    notes.push({
-      id: "fa-move",
-      severity: "info",
-      title: "Finanzamt name changed on the credits",
-      body: `This account shows: ${offices.join(" · ")}. Different Finanzamt names usually mean a move or a new tax district. Use the Steuernummer printed on the latest credit.`,
-    });
+    add(
+      "taxfix-only",
+      "info",
+      `No tax refund yet in ${input.year}`,
+      `You paid Taxfix ${formatEur(input.filingNet)}. The refund often arrives months later.`,
+    );
   }
 
   const ramp = input.inYear.filter((tx) => /revolut ramp/i.test(tx.counterparty));
   if (ramp.length) {
-    notes.push({
-      id: "crypto-ramp",
-      severity: "watch",
-      title: "Revolut Ramp is crypto, not a bank ETF",
-      body: `${ramp.length} card payment(s) totaling ${fmt(sumAbs(ramp))}. German crypto and capital-gains rules differ from depot ETFs. Keep the Ramp receipt; this app cannot tell holding period or gains.`,
-    });
+    add(
+      "crypto-ramp",
+      "watch",
+      `${formatEur(sumAbs(ramp))} went into crypto`,
+      "Bought through Revolut Ramp. Keep the receipts, because crypto is taxed differently from ETFs.",
+    );
   }
 
-  if (input.savingsYtd === 0 && input.spentYtd >= 0) {
-    notes.push({
-      id: "savings-zero",
-      severity: "info",
-      title: "Savings category is unused this year",
-      body: "Leftover after expenses is not the same as money parked in savings — tag a transfer if you want that bar to move.",
-    });
-  }
-
-  const education = round2(sumAbs(input.inYear.filter((tx) => categoryHits(tx, "education") && tx.amount < 0)));
+  const spentOn = (id: string) => round2(sumAbs(input.inYear.filter((tx) => categoryHits(tx, id) && tx.amount < 0)));
+  const education = spentOn("education");
   if (education > 50) {
-    notes.push({
-      id: "education",
-      severity: "info",
-      title: `Education is ${fmt(education)} this year`,
-      body: "Course and exam fees show up here. Whether any of that is Werbungskosten is a Steuerberater question — keep invoices either way.",
-    });
+    add("education", "info", `${formatEur(education)} spent on education`, "Keep the invoices, it may be tax deductible.");
   }
-
-  const tk = input.inYear.filter((tx) => /techniker krankenkasse/i.test(tx.counterparty));
-  const lastTk = [...tk].sort((a, b) => (b.valueDate || "").localeCompare(a.valueDate || ""))[0];
-  if (lastTk) {
-    notes.push({
-      id: "tk",
-      severity: "info",
-      title: "Health-insurance contributions on this bank account",
-      body: `Last direct debit ${lastTk.valueDate}: ${fmt(Math.abs(lastTk.amount))}. Later months may be taken from salary instead.`,
-    });
-  }
-
-  const donations = round2(sumAbs(input.inYear.filter((tx) => categoryHits(tx, "donation") && tx.amount < 0)));
+  const donations = spentOn("donation");
   if (donations > 0) {
-    notes.push({
-      id: "donation",
-      severity: "info",
-      title: `Donations ${fmt(donations)} this year`,
-      body: "Ask a Steuerberater before treating any of this as Sonderausgaben.",
-    });
-  }
-
-  if (input.inYear.length === 0) {
-    notes.push({
-      id: "no-data",
-      severity: "watch",
-      title: `No ${input.year} transactions in the ledger yet`,
-      body: "Import a bank CSV first. Insights are computed from booked lines.",
-    });
+    add("donation", "info", `${formatEur(donations)} donated`, "Keep the receipts, it may be tax deductible.");
   }
 
   return notes;
@@ -446,12 +366,4 @@ function sumAbs(rows: Transaction[]): number {
 
 function sumAmt(rows: Transaction[]): number {
   return rows.reduce((s, tx) => s + tx.amount, 0);
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
-function fmt(n: number): string {
-  return `${n.toFixed(2)} €`;
 }

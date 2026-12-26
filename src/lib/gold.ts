@@ -79,13 +79,6 @@ export function piecesSummary(pieces: GoldPiece[]): { grams: number; purity: str
   };
 }
 
-export function goldPiecesLabel(lot: GoldLot): string {
-  const pieces = lot.pieces?.length ? lot.pieces : [{ grams: lot.grams, form: lot.form, purity: lot.purity, note: "", id: "" }];
-  if (pieces.length <= 1) return `${formatGrams(lot.grams)} · ${goldFormLabel(lot.form)}`;
-  const weights = pieces.map((piece) => formatGrams(piece.grams)).join(" + ");
-  return `${formatGrams(lot.grams)} · ${pieces.length} pieces (${weights})`;
-}
-
 export function goldTotals(lots: GoldLot[]): { grams: number; paid: number; avgPerGram: number; lots: number } {
   const grams = lots.reduce((sum, lot) => sum + lot.grams, 0);
   const paid = lots.reduce((sum, lot) => sum + lot.totalPaid, 0);

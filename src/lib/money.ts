@@ -43,7 +43,7 @@ export function amountMatchesFilter(
   exact: number | null = null,
 ): boolean {
   const abs = Math.abs(amount);
-  if (exact != null) return almostEqual(abs, Math.abs(exact));
+  if (exact != null) return cents(abs) === cents(Math.abs(exact));
   if (min != null && abs < min - 0.0001) return false;
   if (max != null && abs > max + 0.0001) return false;
   return true;
@@ -53,11 +53,7 @@ export function cents(value: number): number {
   return Math.round(value * 100);
 }
 
-export function almostEqual(a: number, b: number): boolean {
-  return Math.abs(cents(a) - cents(b)) === 0;
-}
-
-export function clampPercent(used: number, budget: number): number {
-  if (budget <= 0) return used > 0 ? 100 : 0;
-  return Math.min(200, Math.round((used / budget) * 100));
+/** Round to whole cents. */
+export function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }

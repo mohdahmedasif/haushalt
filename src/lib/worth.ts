@@ -1,3 +1,4 @@
+import { round2 } from "./money";
 import { goldTotals, goldValue } from "./gold";
 import { allLoanOrigins, buildLending, loanOriginStatus, originKind } from "./lending";
 import type { Category, GoldLot, GoldPrice, Person, Transaction } from "../types";
@@ -19,10 +20,6 @@ export interface Worth {
   /** Bank + cash: money you can spend today. */
   liquid: number;
   parts: WorthPart[];
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 /** Net amount moved into Savings or Investment categories over all time (positive = put aside). */

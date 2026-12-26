@@ -19,6 +19,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const { month, setMonth, range, setRange } = useMonth();
   const bookings = location.pathname === "/transactions";
+  // The other pages cover every month, so a month picker there would do nothing.
+  const byMonth = ["/", "/cash", "/budgets"].includes(location.pathname);
   const wide = location.pathname === "/year";
 
   function go(path: string) {
@@ -34,7 +36,7 @@ export function AppShell() {
         </Sider>
       )}
       <Layout style={{ background: "var(--canvas)", minWidth: 0 }}>
-        <header className="app-header">
+        {(isMobile || bookings || byMonth) && <header className="app-header">
           <div className="app-header-left">
             {isMobile && (
               <>
@@ -54,10 +56,10 @@ export function AppShell() {
           </div>
           {bookings ? (
             <RangePicker range={range} onChange={setRange} />
-          ) : (
+          ) : byMonth ? (
             <MonthPicker month={month} onChange={setMonth} />
-          )}
-        </header>
+          ) : null}
+        </header>}
         <Content className="app-content">
           <div className={`app-content-inner${wide ? " wide" : ""}`}>
             <Outlet />

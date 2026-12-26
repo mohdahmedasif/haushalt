@@ -94,7 +94,7 @@ export function CashPage({
   return (
     <>
       <PageHeader title="Cash">
-        ATM fills the wallet. Spend and Received book against categories. To bank moves cash back onto the Girokonto.
+        ATM withdrawals are added for you. Enter what you spend and receive in cash yourself.
       </PageHeader>
 
       {staleWallet && (
@@ -103,7 +103,7 @@ export function CashPage({
           showIcon
           style={{ marginBottom: 16 }}
           message={`The app thinks you have ${formatEur(balance)} in cash. Is that right?`}
-          description={`You withdrew cash in ${fillMonths.size} months but only told the app what you spent it on in ${lumpMonths.size}. If the cash is gone, add a Spend below for what it went on.`}
+          description={`You withdrew cash in ${fillMonths.size} months but only told the app what you spent it on in ${lumpMonths.size}. If the cash is gone, add a Spend here for what it went on.`}
         />
       )}
 
@@ -113,115 +113,18 @@ export function CashPage({
           <div className="stat-value hero">
             <Money value={balance} />
           </div>
-          <div className="stat-caption">Opening + ATM + received − spend</div>
         </div>
         <StatCard
           label={`In, ${formatMonth(month)}`}
           value={<Money value={monthIn} absolute />}
-          caption={`ATM and cash received · ${formatEur(inTotal)} all time`}
+          caption={`${formatEur(inTotal)} all time`}
         />
         <StatCard
           label={`Out, ${formatMonth(month)}`}
           value={<Money value={-monthOut} />}
-          caption={`Spend and deposits · ${formatEur(outTotal)} all time`}
+          caption={`${formatEur(outTotal)} all time`}
         />
       </div>
-
-      <SectionCard title="History">
-        {timeline.length === 0 ? (
-          <EmptyState
-            title="No cash movements yet"
-            body="Import a CSV with ATM withdrawals, or book spend and cash received below."
-          />
-        ) : (
-          timeline.map(([monthKey, items]) => {
-            const total = items.reduce((sum, m) => sum + (m.type === "cash_out" ? -m.amount : m.amount), 0);
-            return (
-              <div className="cash-month" key={monthKey}>
-                <div className="cash-month-head">
-                  <Typography.Text strong>{formatMonth(monthKey)}</Typography.Text>
-                  <Typography.Text type="secondary">
-                    {items.length} · {formatEur(total)}
-                  </Typography.Text>
-                </div>
-                {items.map((m) => {
-                  const cat = categories.find((c) => c.id === m.categoryId);
-                  const canEdit = cashMovementEditable(m) && onPatch;
-                  return (
-                    <div
-                      className={`cash-line${canEdit ? " cash-line-editable" : ""}`}
-                      key={m.id}
-                      role={canEdit ? "button" : undefined}
-                      tabIndex={canEdit ? 0 : undefined}
-                      onClick={canEdit ? () => setEditId(m.id) : undefined}
-                      onKeyDown={
-                        canEdit
-                          ? (e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                setEditId(m.id);
-                              }
-                            }
-                          : undefined
-                      }
-                    >
-                      <Typography.Text type="secondary">{formatDay(m.date)}</Typography.Text>
-                      <div>
-                        <div>{m.note || labelType(m.type)}</div>
-                        <Space size={6} style={{ marginTop: 2 }}>
-                          <CategoryTag name={labelType(m.type)} />
-                          {cat ? <CategoryTag name={cat.name} color={cat.color} /> : null}
-                        </Space>
-                      </div>
-                      <Money value={m.type === "cash_out" || m.type === "bank_out" ? -m.amount : m.amount} />
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })
-        )}
-      </SectionCard>
-
-      <Drawer
-        title={
-          <span className="booking-drawer-title">
-            {editing
-              ? editing.type === "cash_out"
-                ? "Edit spend"
-                : editing.type === "bank_out"
-                  ? "Edit deposit"
-                  : "Edit received"
-              : "Edit"}
-          </span>
-        }
-        open={Boolean(editing)}
-        onClose={() => setEditId(null)}
-        width={440}
-        classNames={{ body: "booking-drawer-body", header: "booking-drawer-header" }}
-        destroyOnHidden
-      >
-        {editing && onPatch ? (
-          <CashBookingForm
-            key={editing.id}
-            movement={editing}
-            categories={categories}
-            onSave={async (body) => {
-              await onPatch(editing.id, body);
-              setEditId(null);
-            }}
-            onDelete={
-              onDelete
-                ? async () => {
-                    await onDelete(editing.id);
-                    setEditId(null);
-                  }
-                : undefined
-            }
-            onCancel={() => setEditId(null)}
-          />
-        ) : null}
-      </Drawer>
 
       <SectionCard title="Add cash">
         <Form className="compact-form" layout="vertical" onFinish={() => void submit()}>
@@ -354,8 +257,109 @@ export function CashPage({
           </div>
         </Form>
       </SectionCard>
+      <SectionCard title="History">
+        {timeline.length === 0 ? (
+          <EmptyState
+            title="No cash movements yet"
+            body="Import a CSV with ATM withdrawals, or add what you spent or received above."
+          />
+        ) : (
+          timeline.map(([monthKey, items]) => {
+            const total = items.reduce((sum, m) => sum + signedAmount(m), 0);
+            return (
+              <div className="cash-month" key={monthKey}>
+                <div className="cash-month-head">
+                  <Typography.Text strong>{formatMonth(monthKey)}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {total > 0 ? "+" : ""}{formatEur(total)}
+                  </Typography.Text>
+                </div>
+                {items.map((m) => {
+                  const cat = categories.find((c) => c.id === m.categoryId);
+                  const canEdit = cashMovementEditable(m) && onPatch;
+                  return (
+                    <div
+                      className={`cash-line${canEdit ? " cash-line-editable" : ""}`}
+                      key={m.id}
+                      role={canEdit ? "button" : undefined}
+                      tabIndex={canEdit ? 0 : undefined}
+                      onClick={canEdit ? () => setEditId(m.id) : undefined}
+                      onKeyDown={
+                        canEdit
+                          ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setEditId(m.id);
+                              }
+                            }
+                          : undefined
+                      }
+                    >
+                      <Typography.Text type="secondary">{formatDay(m.date)}</Typography.Text>
+                      <div>
+                        <div>{m.note || labelType(m.type)}</div>
+                        <Space size={6} style={{ marginTop: 2 }}>
+                          <CategoryTag name={labelType(m.type)} />
+                          {cat ? <CategoryTag name={cat.name} color={cat.color} /> : null}
+                        </Space>
+                      </div>
+                      <Money value={signedAmount(m)} />
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })
+        )}
+      </SectionCard>
+
+      <Drawer
+        title={
+          <span className="booking-drawer-title">
+            {editing
+              ? editing.type === "cash_out"
+                ? "Edit spend"
+                : editing.type === "bank_out"
+                  ? "Edit deposit"
+                  : "Edit received"
+              : "Edit"}
+          </span>
+        }
+        open={Boolean(editing)}
+        onClose={() => setEditId(null)}
+        width={440}
+        classNames={{ body: "booking-drawer-body", header: "booking-drawer-header" }}
+        destroyOnHidden
+      >
+        {editing && onPatch ? (
+          <CashBookingForm
+            key={editing.id}
+            movement={editing}
+            categories={categories}
+            onSave={async (body) => {
+              await onPatch(editing.id, body);
+              setEditId(null);
+            }}
+            onDelete={
+              onDelete
+                ? async () => {
+                    await onDelete(editing.id);
+                    setEditId(null);
+                  }
+                : undefined
+            }
+            onCancel={() => setEditId(null)}
+          />
+        ) : null}
+      </Drawer>
+
     </>
   );
+}
+
+/** Cash leaves the wallet when it is spent or paid into the bank. */
+function signedAmount(m: CashMovement): number {
+  return m.type === "cash_out" || m.type === "bank_out" ? -m.amount : m.amount;
 }
 
 function groupByMonth(rows: CashMovement[]): [string, CashMovement[]][] {

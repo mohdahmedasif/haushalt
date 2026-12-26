@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Alert, Button, Drawer, Input, InputNumber, Select, Space, Switch, Typography } from "antd";
-import { formatEur } from "../lib/money";
+import { Alert, Button, Drawer, Input, InputNumber, Select, Switch, Typography } from "antd";
+import { formatEur, round2 } from "../lib/money";
 import { formatMonth } from "../lib/dates";
 import { summarizeMonth } from "../lib/summary";
 import { PageHeader } from "../ui/PageHeader";
@@ -66,7 +66,7 @@ export function BudgetsPage({
   return (
     <>
       <PageHeader title="Budgets">
-        Monthly caps for {formatMonth(month)}. Click a category to rename or delete it.
+        What you plan per month. Click a category to rename or delete it.
       </PageHeader>
 
       <div className="page-hero cols-3">
@@ -76,7 +76,7 @@ export function BudgetsPage({
             <Money value={leftover} />
           </div>
           <div className="stat-caption">
-            Income targets minus expense caps{savingsCap > 0 ? ` and ${formatEur(savingsCap)} to put aside` : ""}
+            If every month goes to plan{savingsCap > 0 ? `, after ${formatEur(savingsCap)} put aside` : ""}
           </div>
         </div>
         <StatCard
@@ -84,14 +84,16 @@ export function BudgetsPage({
           value={<Money value={-summary.expense} />}
           caption={
             expenseCap > 0
-              ? `${Math.round((summary.expense / expenseCap) * 100)}% of ${formatEur(expenseCap)} planned`
-              : "No expense caps set"
+              ? `${Math.round((summary.expense / expenseCap) * 100)}% of ${formatEur(expenseCap)} planned${
+                  summary.untaggedOut > 0 ? ` · ${formatEur(summary.untaggedOut)} has no category yet` : ""
+                }`
+              : "No budgets set"
           }
         />
         <StatCard
           label={`Came in, ${formatMonth(month)}`}
           value={<Money value={summary.income} />}
-          caption={incomeCap > 0 ? `Target ${formatEur(incomeCap)}` : "No income target set"}
+          caption={incomeCap > 0 ? `${formatEur(incomeCap)} planned` : "No income planned"}
         />
       </div>
 
@@ -224,7 +226,7 @@ function BudgetRow({
   const value = draft[category.id] ?? String(category.budget);
   const next = parseAmount(value);
   const dirty = next !== category.budget;
-  const ratio = next > 0 ? spent / next : spent > 0 ? 1 : 0;
+  const ratio = next > 0 ? spent / next : 0;
   const isIncome = category.kind === "income";
   const overBudget = !isIncome && next > 0 && ratio > 1;
   const percent = Math.min(100, Math.round(ratio * 100));
@@ -233,10 +235,10 @@ function BudgetRow({
     <div className={`budget-row${dirty ? " dirty" : ""}${overBudget ? " over" : ""}`}>
       <button type="button" className="budget-name-btn" onClick={() => onEdit(category.id)} title="Edit category">
         <CategoryTag name={category.name} color={category.color} />
-        {!category.showInReport && <span className="budget-off">not on year report</span>}
+        {!category.showInReport && <span className="budget-off">not in Year</span>}
       </button>
       <div className="budget-bar" title={next > 0 ? `${percent}%` : undefined}>
-        <span style={{ width: `${next > 0 || spent > 0 ? percent : 0}%` }} />
+        <span style={{ width: `${percent}%` }} />
       </div>
       <span className={`budget-spent money${overBudget ? " over" : ""}`}>
         {spent > 0 ? formatEur(spent) : "–"}
@@ -357,7 +359,7 @@ function CategoryEditor({
         />
 
         <div className="budget-report-row" style={{ marginTop: 0 }}>
-          <span>Year report</span>
+          <span>Show in Year</span>
           <Switch checked={showInReport} onChange={setShowInReport} />
         </div>
       </section>
@@ -492,6 +494,3 @@ function parseAmount(raw: string): number {
   return Number.isFinite(n) ? round2(n) : 0;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}

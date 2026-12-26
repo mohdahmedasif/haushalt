@@ -42,8 +42,13 @@ export function formatDay(isoDate: string): string {
   });
 }
 
+/** "12 Nov", with the year when it isn't this year. */
 export function formatDayShort(isoDate: string): string {
   if (!isoDate) return "";
+  return Number(isoDate.slice(0, 4)) === new Date().getFullYear() ? formatDayMonth(isoDate) : formatDay(isoDate);
+}
+
+function formatDayMonth(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -124,6 +129,29 @@ export function formatRange(range: DateRange): string {
       : `${short(months.from)} ${months.from.slice(0, 4)} – ${short(months.to)} ${months.to.slice(0, 4)}`;
   }
   return range.from.slice(0, 4) === range.to.slice(0, 4)
-    ? `${formatDayShort(range.from)} – ${formatDay(range.to)}`
+    ? `${formatDayMonth(range.from)} – ${formatDay(range.to)}`
     : `${formatDay(range.from)} – ${formatDay(range.to)}`;
+}
+
+/** Days from one YYYY-MM-DD date to another. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+/** That day of the month, or the month's last day when it is shorter. */
+export function dayInMonth(month: string, day: number): string {
+  const last = monthEnd(month);
+  return day < Number(last.slice(8)) ? `${month}-${String(day).padStart(2, "0")}` : last;
+}
+
+/** The same day some months later: 31 Jan plus one month is 28 Feb. */
+export function sameDayLater(isoDate: string, months: number): string {
+  return dayInMonth(addMonths(isoDate.slice(0, 7), months), Number(isoDate.slice(8, 10)));
+}
+
+/** First month with a booking, so totals don't count months from before the books began. */
+export function firstBookedMonth(transactions: { month: string }[]): string | null {
+  let first = "";
+  for (const { month } of transactions) if (month && (!first || month < first)) first = month;
+  return first || null;
 }

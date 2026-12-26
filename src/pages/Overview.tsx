@@ -4,26 +4,20 @@ import { Button, Typography } from "antd";
 import { PageHeader } from "../ui/PageHeader";
 import { Money } from "../ui/Money";
 import { formatEur } from "../lib/money";
-import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { EmptyState } from "../ui/EmptyState";
 import { TrendChart } from "../ui/TrendChart";
-import { addMonths, currentMonth, formatDay, formatMonth, monthsBetween } from "../lib/dates";
+import { addMonths, currentMonth, formatDay, formatMonth, monthsBetween, daysBetween, firstBookedMonth } from "../lib/dates";
 import { summarizeMonth, visibleInMonth } from "../lib/summary";
 import { buildForecast } from "../lib/forecast";
 import { buildInsights } from "../lib/insights";
 import { withMonth } from "../hooks/useMonth";
 import type { DetectedContract } from "../lib/contracts";
-import type { CashMovement, Category, GoldLot, Person, Transaction } from "../types";
+import type { CashMovement, Category, Person, Transaction } from "../types";
 import { WorthBanner } from "../ui/WorthBanner";
 import type { Worth } from "../lib/worth";
 import { findLedgerIssues } from "../lib/health";
 import { lastImportedBankDate } from "../lib/importGap";
-
-/** Days between two YYYY-MM-DD dates. */
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
-}
 
 const STALE_IMPORT_DAYS = 14;
 
@@ -34,7 +28,6 @@ export function OverviewPage({
   people = [],
   cashOnHand,
   cashMovements,
-  goldLots = [],
   bankBalance,
   bankBalanceAsOf,
   contracts,
@@ -46,18 +39,18 @@ export function OverviewPage({
   people?: Person[];
   cashOnHand: number;
   cashMovements: CashMovement[];
-  goldLots?: GoldLot[];
   bankBalance: number | null;
   bankBalanceAsOf: string | null;
   contracts: DetectedContract[];
   worth: Worth;
 }) {
   const navigate = useNavigate();
+  const lastImport = lastImportedBankDate(transactions);
   const forecast = buildForecast({
     transactions,
     contracts,
-    categories,
     bankBalance,
+    bankAsOf: lastImport,
     cashOnHand,
   });
   const summary = summarizeMonth(month, transactions, categories);
@@ -67,19 +60,21 @@ export function OverviewPage({
   const hasCashSpend = cashMovements.some((m) => m.type === "cash_out" && m.month === month);
   const needCashSpend = hasAtm && !hasCashSpend;
   const year = month.slice(0, 4);
+  // Months from before the books began would only drag the numbers to zero.
+  const firstMonth = firstBookedMonth(transactions) ?? month;
   const yearToDate = useMemo(() => {
-    const months = monthsBetween(`${year}-01`, month).map((m) => summarizeMonth(m, transactions, categories));
+    const months = monthsBetween(later(`${year}-01`, firstMonth), month).map((m) => summarizeMonth(m, transactions, categories));
     return {
       leftover: months.reduce((sum, m) => sum + m.leftover, 0),
       saved: months.reduce((sum, m) => sum + m.saved, 0),
       income: months.reduce((sum, m) => sum + m.income, 0),
       count: months.length,
     };
-  }, [year, month, transactions, categories]);
+  }, [year, month, firstMonth, transactions, categories]);
   const savingsRate =
     yearToDate.income > 0 ? Math.round(((yearToDate.leftover + yearToDate.saved) / yearToDate.income) * 100) : null;
   const today = currentMonth();
-  const trend = monthsBetween(addMonths(month, -5), month).map((m) => ({
+  const trend = monthsBetween(later(addMonths(month, -5), firstMonth), month).map((m) => ({
     label: formatMonth(m).replace(/ \d{4}$/, "").slice(0, 3),
     value: summarizeMonth(m, transactions, categories).leftover,
   }));
@@ -101,7 +96,6 @@ export function OverviewPage({
     (c) => c.budget > 0 && Math.abs(Math.min(0, summary.byCategory[c.id] ?? 0)) > c.budget,
   ).length;
   const issueCount = useMemo(() => findLedgerIssues(transactions, people).length, [transactions, people]);
-  const lastImport = lastImportedBankDate(transactions);
   const todayDate = new Date().toISOString().slice(0, 10);
   const importAge = lastImport ? daysBetween(lastImport, todayDate) : null;
   const todos: { key: string; text: string; action: string; to: string }[] = [];
@@ -152,7 +146,7 @@ export function OverviewPage({
           </Button>
         }
       >
-        {formatMonth(month)} · {monthTx.length} booking{monthTx.length === 1 ? "" : "s"}
+        {monthTx.length} booking{monthTx.length === 1 ? "" : "s"}
         {lastImport ? ` · bank imported up to ${formatDay(lastImport)}` : ""}
       </PageHeader>
 
@@ -245,16 +239,20 @@ export function OverviewPage({
             <div className="home-spending">
               {spending.map((row) => {
                 const over = row.budget > 0 && row.spent > row.budget;
-                const ratio = row.budget > 0 ? row.spent / row.budget : row.spent > 0 ? 1 : 0;
+                const ratio = row.budget > 0 ? row.spent / row.budget : 0;
                 return (
                   <div className={`home-spend-row${over ? " over" : ""}`} key={row.id}>
                     <span className="home-spend-name">
                       <i className="cat-dot" style={{ background: row.color }} />
                       {row.name}
                     </span>
-                    <div className="budget-bar">
-                      <span style={{ width: `${Math.min(100, Math.round(ratio * 100))}%` }} />
-                    </div>
+                    {row.budget > 0 ? (
+                      <div className="budget-bar">
+                        <span style={{ width: `${Math.min(100, Math.round(ratio * 100))}%` }} />
+                      </div>
+                    ) : (
+                      <span className="no-budget">No budget</span>
+                    )}
                     <span className="home-spend-amount money">
                       {formatEur(row.spent)}
                       {row.budget > 0 && <span className="muted"> / {formatEur(row.budget)}</span>}
@@ -267,10 +265,7 @@ export function OverviewPage({
             <EmptyState title="No expenses yet" body="Import a bank CSV, or wait for bookings this month." />
           )}
         </SectionCard>
-        <SectionCard title="Leftover · last 6 months">
-          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-            Income minus expenses and savings{today === month ? " · this month is still open" : ""}.
-          </Typography.Paragraph>
+        <SectionCard title={trend.length > 1 ? `Left over · last ${trend.length} months` : "Left over"}>
           <TrendChart data={trend} />
         </SectionCard>
       </div>
@@ -287,7 +282,7 @@ export function OverviewPage({
           {forecast.upcoming.length === 0 ? (
             <EmptyState
               title="Nothing due before payday"
-              body="Either contracts already booked this cycle, or none were found yet."
+              body="Every contract due before then is already booked."
             />
           ) : (
             <>
@@ -308,12 +303,12 @@ export function OverviewPage({
         </SectionCard>
         <SectionCard title="Worth a look">
           {insights.notes.length === 0 ? (
-            <EmptyState title="Nothing flagged" body="No tax or investment notes for this year." />
+            <EmptyState title="Nothing to point out" body={`No notes on investing or tax for ${year}.`} />
           ) : (
             <div className="insight-list">
               {insights.notes.slice(0, 6).map((note) => (
                 <div className="insight-item" key={note.id}>
-                  <span className={`insight-chip ${note.severity}`}>{note.severity}</span>
+                  <i className={`insight-dot ${note.severity}`} />
                   <div>
                     <div className="insight-title">{note.title}</div>
                     <div className="insight-body">{note.body}</div>
@@ -326,4 +321,8 @@ export function OverviewPage({
       </div>
     </>
   );
+}
+
+function later(a: string, b: string): string {
+  return a > b ? a : b;
 }

@@ -62,7 +62,7 @@ Optional, in `.env` (copy `.env.example`):
 
 A browser is paired once with the admin key, then each person unlocks their profile with a PIN. Use HTTPS whenever the app is reachable beyond `localhost`. The Gemini key is set under **Settings** and stored encrypted.
 
-**Backup:** **Import → Backup** saves a profile as one JSON file, and **Restore** brings it back on any install.
+**Backup:** **Settings → Backup and restore** saves a profile as one JSON file, and **Restore** brings it back on any install.
 
 ## Privacy
 

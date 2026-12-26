@@ -10,7 +10,8 @@ export function CategoryTag({
       className="category-tag"
       style={{
         background: color ? `${color}22` : "var(--primary-soft)",
-        color: color || "var(--primary)",
+        // Darkened so pale category colours stay readable.
+        color: color ? `color-mix(in srgb, ${color} 60%, var(--ink))` : "var(--primary)",
       }}
     >
       {name}

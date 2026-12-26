@@ -188,9 +188,6 @@ export function parseBankCsv(text: string): ParsedRow[] {
   return rows;
 }
 
-/** @deprecated Use parseBankCsv; kept so older imports keep working. */
-export const parseSparkasseCsv = parseBankCsv;
-
 function clean(header: string): string {
   return header.trim().replace(/^"|"$/g, "");
 }

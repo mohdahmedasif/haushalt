@@ -15,7 +15,3 @@ export const PATHS: Record<ViewId, string> = {
   settings: "/settings",
 };
 
-export function pathToView(pathname: string): ViewId {
-  const match = (Object.entries(PATHS) as [ViewId, string][]).find(([, path]) => path === pathname);
-  return match?.[0] ?? "overview";
-}

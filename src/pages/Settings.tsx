@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, Input, Popconfirm, Select, Space, Typography } from "antd";
 import { api } from "../api";
+import { BackupCard } from "../ui/BackupCard";
 import { ProfileCard } from "../ui/ProfileCard";
 import { PageHeader } from "../ui/PageHeader";
 import { SectionCard } from "../ui/SectionCard";
@@ -63,9 +64,11 @@ export function SettingsPage({ onChanged }: { onChanged: () => Promise<void> }) 
 
   return (
     <>
-      <PageHeader title="Settings">Your profile, paired devices and connections.</PageHeader>
+      <PageHeader title="Settings">Your profile, devices, backup and Gemini.</PageHeader>
 
       <ProfileCard />
+
+      <BackupCard onRestored={onChanged} />
 
       <SectionCard title="Gemini">
         <Typography.Paragraph type="secondary">

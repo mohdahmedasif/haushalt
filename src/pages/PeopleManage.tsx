@@ -365,7 +365,7 @@ function LinkBookings({
         pagination={false}
         scroll={{ y: 420 }}
         columns={[
-          { title: "Date", width: 80, render: (_, tx) => formatDayShort(tx.valueDate || tx.bookingDate) },
+          { title: "Date", width: 112, render: (_, tx) => formatDayShort(tx.valueDate || tx.bookingDate) },
           {
             title: "Booking",
             render: (_, tx) => (

@@ -217,13 +217,13 @@ export function TransactionsPage({
           ? `Lent to people · ${rows.length} still to be paid back or to link · across every month`
           : mode === "reimburse"
             ? `Expected refunds · ${rows.length} still open or to link · across every month`
-            : `${rangeLabel} · ${monthRows.length} booking${monthRows.length === 1 ? "" : "s"}${
+            : `${monthRows.length} booking${monthRows.length === 1 ? "" : "s"}${
               uncatCount ? ` · ${uncatCount} need a category` : " · all tagged"
             }`}
       </PageHeader>
 
       <div className="stats-grid">
-        <StatCard label="Shown" value={rows.length} caption="In this filter" />
+        <StatCard label="Shown" value={rows.length} />
         <StatCard label="In" value={<Money value={shownIn} />} />
         <StatCard label="Out" value={<Money value={shownOut} />} />
         <StatCard label="Net" value={<Money value={shownIn + shownOut} />} />
@@ -285,7 +285,7 @@ export function TransactionsPage({
           size="middle"
           rowKey="id"
           dataSource={rows}
-          scroll={{ x: 920 }}
+          scroll={{ x: 700 }}
           tableLayout="fixed"
           pagination={
             rows.length > 40
@@ -359,7 +359,7 @@ export function TransactionsPage({
           columns={[
             {
               title: "Date",
-              width: 88,
+              width: 112,
               className: "tx-col-date",
               render: (_, tx) => (
                 <span className="tx-date">{formatDayShort(displayDate(tx))}</span>
@@ -393,7 +393,7 @@ export function TransactionsPage({
             },
             {
               title: "Category",
-              width: 188,
+              width: 214,
               className: "tx-col-cat",
               render: (_, tx) => (
                 <div className="tx-cat-cell" onClick={(e) => e.stopPropagation()}>

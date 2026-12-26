@@ -7,9 +7,15 @@ import { Money } from "../ui/Money";
 import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { EmptyState } from "../ui/EmptyState";
-import { BackupCard } from "../ui/BackupCard";
 import { findImportGap } from "../lib/importGap";
 import type { ImportBatch, ImportPreviewRow, Transaction } from "../types";
+
+const STATUS_LABEL: Record<ImportPreviewRow["status"], string> = {
+  new: "New",
+  duplicate: "Already here",
+  soft: "Maybe the same",
+  skip: "Left out",
+};
 
 export function ImportPage({
   imports,
@@ -18,7 +24,6 @@ export function ImportPage({
   onOpenIssues,
   onPreview,
   onCommit,
-  onRestored,
 }: {
   imports: ImportBatch[];
   ledger?: Transaction[];
@@ -27,7 +32,6 @@ export function ImportPage({
   onOpenIssues?: () => void;
   onPreview: (fileName: string, csvText: string) => Promise<ImportPreviewRow[]>;
   onCommit: (fileName: string, csvText: string, includeSoft: boolean) => Promise<ImportBatch>;
-  onRestored: () => Promise<void>;
 }) {
   const [fileName, setFileName] = useState("");
   const [csvText, setCsvText] = useState("");
@@ -57,7 +61,7 @@ export function ImportPage({
     setBusy(true);
     try {
       const batch = await onCommit(fileName, csvText, includeSoft);
-      setResult(`Added ${batch.added} · duplicates ${batch.duplicates} · skipped ${batch.skipped}`);
+      setResult(`Added ${batch.added} · already here ${batch.duplicates} · skipped ${batch.skipped}`);
       setPreview(null);
       setCsvText("");
     } catch (error) {
@@ -80,7 +84,7 @@ export function ImportPage({
   return (
     <>
       <PageHeader title="Import">
-        Drop a CSV export from Sparkasse, Volksbank, DKB or ING. Exact duplicates and settled pending bookings are skipped; soft matches need your OK.
+        CSV exports from Sparkasse, Volksbank, DKB and ING. Bookings you already have are skipped.
       </PageHeader>
 
       {result && (
@@ -114,27 +118,47 @@ export function ImportPage({
         />
       )}
 
+      <SectionCard title="Add a CSV">
+        <div className="import-drop">
+          <Upload.Dragger
+            accept=".csv,.CSV,text/csv"
+            showUploadList={false}
+            beforeUpload={(file) => {
+              void handleFile(file);
+              return false;
+            }}
+          >
+            <p className="ant-upload-drag-icon">
+              <InboxOutlined />
+            </p>
+            <p className="ant-upload-text">Drop your bank CSV here</p>
+            <p className="ant-upload-hint">or click to choose a file{fileName ? ` · ${fileName}` : ""}</p>
+          </Upload.Dragger>
+        </div>
+      </SectionCard>
       {counts && (
         <>
           <div className="stats-grid">
             <StatCard label="New" value={counts.new} caption="Will be added" />
-            <StatCard label="Duplicates" value={counts.duplicate} caption="Already in the ledger" />
-            <StatCard label="Soft matches" value={counts.soft} caption="Same date, amount, payee" />
-            <StatCard label="Skipped" value={counts.skip} caption="Zero-amount rows" />
+            <StatCard label="Already here" value={counts.duplicate} caption="Skipped" />
+            <StatCard label="Maybe the same" value={counts.soft} caption="Same date, amount and payee" />
+            <StatCard label="Left out" value={counts.skip} caption="Rows without an amount" />
           </div>
           <SectionCard>
-            <Checkbox checked={includeSoft} onChange={(e) => setIncludeSoft(e.target.checked)}>
-              Also import soft matches
-            </Checkbox>
             <Button
               type="primary"
-              style={{ marginLeft: 12 }}
+              style={{ marginRight: 12 }}
               loading={busy}
               disabled={counts.new + (includeSoft ? counts.soft : 0) === 0}
               onClick={() => void commit()}
             >
-              Import {counts.new} new
+              Import {counts.new + (includeSoft ? counts.soft : 0)} booking{counts.new + (includeSoft ? counts.soft : 0) === 1 ? "" : "s"}
             </Button>
+            {counts.soft > 0 && (
+              <Checkbox checked={includeSoft} onChange={(e) => setIncludeSoft(e.target.checked)}>
+                Also import the {counts.soft} that may be the same
+              </Checkbox>
+            )}
           </SectionCard>
           <SectionCard padded={false}>
             <Table
@@ -143,7 +167,7 @@ export function ImportPage({
               dataSource={preview!.slice(0, 80)}
               pagination={false}
               columns={[
-                { title: "Status", width: 110, dataIndex: "status" },
+                { title: "Status", width: 140, render: (_, item) => STATUS_LABEL[item.status] },
                 {
                   title: "Date",
                   width: 120,
@@ -177,37 +201,17 @@ export function ImportPage({
           rowKey="id"
           dataSource={imports}
           pagination={false}
-          locale={{ emptyText: <EmptyState title="No imports yet" body="Drop a CSV below to get started." /> }}
+          locale={{ emptyText: <EmptyState title="No imports yet" body="Drop a CSV above to get started." /> }}
           columns={[
             { title: "File", dataIndex: "fileName" },
-            { title: "When", render: (_, item) => new Date(item.importedAt).toLocaleString("en-GB") },
+            { title: "When", render: (_, item) => new Date(item.importedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) },
             { title: "Added", dataIndex: "added" },
-            { title: "Duplicates", dataIndex: "duplicates" },
+            { title: "Already here", dataIndex: "duplicates" },
             { title: "Skipped", dataIndex: "skipped" },
           ]}
         />
       </SectionCard>
 
-      <SectionCard title="Add a CSV">
-        <div className="import-drop">
-          <Upload.Dragger
-            accept=".csv,.CSV,text/csv"
-            showUploadList={false}
-            beforeUpload={(file) => {
-              void handleFile(file);
-              return false;
-            }}
-          >
-            <p className="ant-upload-drag-icon">
-              <InboxOutlined />
-            </p>
-            <p className="ant-upload-text">Drop your Umsatz CSV here</p>
-            <p className="ant-upload-hint">or click to choose a file{fileName ? ` · ${fileName}` : ""}</p>
-          </Upload.Dragger>
-        </div>
-      </SectionCard>
-
-      <BackupCard onRestored={onRestored} />
     </>
   );
 }

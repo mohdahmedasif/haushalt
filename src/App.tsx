@@ -144,7 +144,6 @@ export function App() {
               people={people}
               cashOnHand={cashBalance}
               cashMovements={cashMovements}
-              goldLots={goldLots}
               bankBalance={bankBalance}
               bankBalanceAsOf={bankBalanceAsOf}
               contracts={contractRows}
@@ -268,7 +267,6 @@ export function App() {
                 await reload();
                 return batch;
               }}
-              onRestored={reload}
             />
           }
         />
@@ -332,7 +330,7 @@ export function App() {
             <RulesPage
               rules={rules}
               categories={categories}
-              uncategorizedCount={transactions.filter((tx) => !tx.categoryId && tx.splits.length === 0).length}
+              uncategorizedCount={transactions.filter((tx) => !tx.excluded && !tx.categoryId && tx.splits.length === 0).length}
               onAdd={async (rule) => {
                 await api.addRule(rule);
                 await reload();

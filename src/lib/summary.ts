@@ -1,6 +1,6 @@
 import { spreadMonthsFor } from "./dates";
 import { lentPortion, paybackLinks, paybacksByOrigin } from "./lending";
-import { cents } from "./money";
+import { cents, round2 } from "./money";
 import type { Category, MonthSummary, Transaction } from "../types";
 
 function allocatedAmount(tx: Transaction, month: string): number {
@@ -59,6 +59,8 @@ export function summarizeMonth(
     if (share < 0) expense += Math.abs(share);
   };
   let uncategorized = 0;
+  let untaggedIn = 0;
+  let untaggedOut = 0;
   const paybacks = paybacksByOrigin(transactions);
   const originIds = new Set(transactions.filter((tx) => tx.amount < 0).map((tx) => tx.id));
 
@@ -101,8 +103,13 @@ export function summarizeMonth(
       count(category, amount);
       continue;
     }
-    if (amount > 0) income += amount;
-    if (amount < 0) expense += Math.abs(amount);
+    if (amount > 0) {
+      income += amount;
+      untaggedIn += amount;
+    } else {
+      expense -= amount;
+      untaggedOut -= amount;
+    }
   }
 
   for (const id of Object.keys(byCategory)) {
@@ -116,6 +123,8 @@ export function summarizeMonth(
     saved: round2(saved),
     leftover: round2(income - expense - saved),
     uncategorized,
+    untaggedIn: round2(untaggedIn),
+    untaggedOut: round2(untaggedOut),
     cashOnHand: 0,
     bankBalance: null,
     bankBalanceAsOf: null,
@@ -130,6 +139,3 @@ export function visibleInMonth(tx: Transaction, month: string): boolean {
   return tx.month === month;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}

@@ -9,7 +9,7 @@ export function TrendChart({
   return (
     <div className="chart-wrap">
       <ResponsiveContainer width="100%" height={220}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 8, right: 20, left: 20, bottom: 0 }}>
           <defs>
             <linearGradient id="leftoverFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#3D6B4F" stopOpacity={0.28} />
@@ -20,10 +20,11 @@ export function TrendChart({
             dataKey="label"
             tickLine={false}
             axisLine={false}
+            interval={0}
             tick={{ fill: "#78716C", fontSize: 12 }}
           />
           <Tooltip
-            formatter={(value) => [formatEur(Number(value ?? 0)), "Leftover"]}
+            formatter={(value) => [formatEur(Number(value ?? 0)), "Left over"]}
             contentStyle={{
               borderRadius: 12,
               border: "1px solid #E7E2D8",

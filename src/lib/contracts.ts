@@ -1,4 +1,4 @@
-import { addMonths } from "./dates";
+import { daysBetween, sameDayLater } from "./dates";
 import type { Transaction } from "../types";
 
 export type ContractStatus = "active" | "paused" | "ended";
@@ -170,7 +170,14 @@ function inferStatus(lastDate: string, cadence: ContractCadence, asOf: string): 
 function expectedNext(lastDate: string, cadence: ContractCadence): string | null {
   const add = cadence === "yearly" ? 12 : cadence === "quarterly" ? 3 : cadence === "monthly" ? 1 : 0;
   if (!add) return null;
-  return addMonths(lastDate.slice(0, 7), add) + lastDate.slice(7);
+  return sameDayLater(lastDate, add);
+}
+
+/** What a contract costs or brings in per month. */
+export function monthlyAmount(c: Pick<DetectedContract, "cadence" | "typicalAmount">): number {
+  if (c.cadence === "quarterly") return c.typicalAmount / 3;
+  if (c.cadence === "yearly") return c.typicalAmount / 12;
+  return c.typicalAmount;
 }
 
 function humanName(vendor: string, kind: DetectedContract["kind"]): string {
@@ -193,10 +200,6 @@ function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-}
-
-function daysBetween(a: string, b: string): number {
-  return Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 }
 
 function statusRank(status: ContractStatus): number {

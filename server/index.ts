@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { accountFeeMonth, feeSpreadStart, learnRuleFrom, suggestCategory } from "../src/lib/categorize.ts";
 import { APP_NAME } from "../src/brand.ts";
-import { currentMonth, monthKey } from "../src/lib/dates.ts";
+import { monthKey } from "../src/lib/dates.ts";
+import { round2 } from "../src/lib/money.ts";
 import { parseBankCsv } from "../src/lib/parseSparkasse.ts";
 import { buildInsights } from "../src/lib/insights.ts";
 import { detectContracts } from "../src/lib/contracts.ts";
@@ -12,7 +13,7 @@ import { defaultGeminiModel, enrichContractsWithAI, labelContractsFromCache, lis
 import { goldPrice } from "./goldPrice.ts";
 import { aiStatus, geminiApiKey, geminiConfig, setGeminiKey, setGeminiModel } from "./aiSettings.ts";
 import { buildForecast } from "../src/lib/forecast.ts";
-import { answerFinanceQuestion } from "../src/lib/ask.ts";
+import { lastImportedBankDate } from "../src/lib/importGap.ts";
 import { summarizeMonth } from "../src/lib/summary.ts";
 import { buildYearSheet } from "../src/lib/report.ts";
 import {
@@ -366,7 +367,6 @@ app.get("/api/v1", (_req, res) => {
       "GET /api/v1/contracts",
       "POST /api/v1/contracts/analyze",
       "GET /api/v1/forecast",
-      "POST /api/v1/ask  { question, month? }",
       "GET /api/v1/report?year=YYYY",
       "GET /api/v1/people",
       "POST /api/v1/people",
@@ -1041,20 +1041,6 @@ app.get("/api/v1/forecast", (_req, res) => {
   res.json(makeForecast());
 });
 
-app.post("/api/v1/ask", (req, res) => {
-  const question = String(req.body?.question ?? "").trim();
-  if (!question) {
-    res.status(400).json({ error: "question is required" });
-    return;
-  }
-  const month = String(req.body?.month ?? currentMonth());
-  const transactions = listTransactions();
-  const categories = listCategories();
-  const contracts = detectContracts(transactions);
-  const forecast = makeForecast(transactions, categories, contracts);
-  res.json(answerFinanceQuestion(question, { month, transactions, categories, contracts, forecast }));
-});
-
 app.get("/api/v1/export", (_req, res) => {
   res.json({
     exportedAt: new Date().toISOString(),
@@ -1285,31 +1271,19 @@ function counts(preview: ImportPreviewRow[]) {
   };
 }
 
-function makeForecast(
-  transactions = listTransactions(),
-  categories = listCategories(),
-  contracts = detectContracts(transactions),
-) {
+function makeForecast() {
+  const transactions = listTransactions();
   return buildForecast({
     transactions,
-    contracts,
-    categories,
+    contracts: detectContracts(transactions),
     bankBalance: currentBankBalance(),
+    bankAsOf: lastImportedBankDate(transactions),
     cashOnHand: cashBalance(),
   });
 }
 
-function matchesName(tx: Transaction, person: { aliases: string[] }): boolean {
-  const name = tx.counterparty.toLowerCase();
-  return person.aliases.some((alias) => name.includes(alias.toLowerCase()));
-}
-
 function str(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 function applyLoanSemantics(current: Transaction, patch: Partial<Transaction>): void {

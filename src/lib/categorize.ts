@@ -12,8 +12,6 @@ export interface Suggestion {
   reason: string;
 }
 
-export const SPREAD_HINTS: { categoryId: string; months: number }[] = [{ categoryId: "education", months: 12 }];
-
 /** The broadcasting fee is billed per quarter. */
 const RADIO_FEE = /rundfunk|ard zdf|ard, zdf|beitragsservice/;
 
@@ -35,7 +33,7 @@ export function spreadMonthsForCategory(
   if (categoryId === "taxation") return RADIO_FEE.test(hay) ? 3 : 1;
   // Yearly premiums are spread; monthly health insurance is not.
   if (categoryId === "insurance") return Math.abs(amount) >= 100 ? 12 : 1;
-  return SPREAD_HINTS.find((s) => s.categoryId === categoryId)?.months ?? 1;
+  return categoryId === "education" ? 12 : 1;
 }
 
 /** Bank often posts last month’s ENTGELTABSCHLUSS on the 1st. */

@@ -50,28 +50,24 @@ export function PeoplePage({
     <>
       <PageHeader title="People">Who owes you money · across every month</PageHeader>
 
-      <div className="stats-grid">
+      <div className="stats-grid cols-3">
         <StatCard label="Owed to you" value={<Money value={owed} />} caption={`${open.length} ${open.length === 1 ? "person" : "people"}`} />
-        <StatCard label="People" value={people.filter((p) => p.role !== "self").length} caption="Add, rename or link below" />
+        <StatCard label="People" value={people.filter((p) => p.role !== "self").length} />
         <StatCard
           label="Needs attention"
           value={issues.length}
-          caption={issues.length ? "See the list below" : "Everything adds up"}
         />
       </div>
 
       {issues.length > 0 && (
         <SectionCard title="Needs attention" padded={false}>
-          <p className="mb-of" style={{ padding: "0 16px 8px" }}>
-            Each line is a booking the app can't sort out alone. Click Open, answer the question, and the line goes away.
-          </p>
           <Table<LedgerIssue>
             size="middle"
             rowKey={(issue) => `${issue.kind}:${issue.txId}`}
             dataSource={issues}
             pagination={issues.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
             columns={[
-              { title: "Date", width: 88, render: (_, issue) => formatDayShort(issue.date) },
+              { title: "Date", width: 116, render: (_, issue) => formatDayShort(issue.date) },
               {
                 title: "Booking",
                 render: (_, issue) => (

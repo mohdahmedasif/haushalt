@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { withMonth } from "../hooks/useMonth";
 import { Button, Flex, InputNumber } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
-import { formatSheetNumber } from "../lib/money";
-import { currentMonth } from "../lib/dates";
+import { formatEur, formatSheetNumber } from "../lib/money";
+import { currentMonth, firstBookedMonth } from "../lib/dates";
 import { buildYearSheet, yearSheetToCsv, type YearSheetRow } from "../lib/report";
 import { PageHeader } from "../ui/PageHeader";
 import { Money } from "../ui/Money";
@@ -27,6 +27,9 @@ export function ReportPage({
     [year, transactions, categories],
   );
   const currentKey = currentMonth();
+  // Budgets are per month, so a year total is over only against the months booked so far.
+  const firstMonth = firstBookedMonth(transactions) ?? currentKey;
+  const monthsSoFar = sheet.monthKeys.filter((key) => key >= firstMonth && key <= currentKey).length;
   const totalSavings = sheet.rows.find((r) => r.kind === "total-savings");
   const totalExpense = sheet.rows.find((r) => r.kind === "total-expense");
   const totalIncome = sheet.rows.find((r) => r.kind === "total-income");
@@ -48,40 +51,35 @@ export function ReportPage({
         title={`Year ${year}`}
         extra={
           <Flex gap={8}>
-            <Button onClick={() => onYearChange(year - 1)}>‹</Button>
+            <Button onClick={() => onYearChange(year - 1)} aria-label="Year before">‹</Button>
             <InputNumber min={2020} max={2100} value={year} onChange={(v) => onYearChange(Number(v || year))} />
-            <Button onClick={() => onYearChange(year + 1)}>›</Button>
+            <Button onClick={() => onYearChange(year + 1)} aria-label="Year after">›</Button>
             <Button icon={<DownloadOutlined />} onClick={downloadCsv}>
               Download CSV
             </Button>
           </Flex>
         }
       >
-        Budget, twelve months, totals, then leftover — like a spreadsheet.
+        Click an amount to see its bookings.
       </PageHeader>
 
       <div className="page-hero cols-3">
         <div className="hero-panel">
-          <div className="stat-label">Year leftover</div>
+          <div className="stat-label">Left over</div>
           <div className="stat-value hero">
             <Money value={grand?.total ?? 0} />
           </div>
           <div className="stat-caption">
-            Income minus expenses{totalSavings ? " and savings" : ""} in {year}
-            {grand ? ` · planned ${formatSheetNumber(grand.budget)}` : ""}
+            {totalSavings?.total ? `After ${formatEur(totalSavings.total)} put aside` : "Income minus expenses"}
           </div>
         </div>
         <StatCard
           label="Expenses"
-          value={<span style={{ color: "var(--negative)" }}>{formatSheetNumber(totalExpense?.total ?? 0)}</span>}
-          caption="All expense categories"
+          value={<Money value={-(totalExpense?.total ?? 0)} />}
         />
         <StatCard
           label="Income"
           value={<Money value={totalIncome?.total ?? 0} />}
-          caption={
-            totalSavings ? `All income categories · ${formatSheetNumber(totalSavings.total)} put into savings` : "All income categories"
-          }
         />
       </div>
 
@@ -105,7 +103,7 @@ export function ReportPage({
               row.kind === "section" ? (
                 <SectionRow key={row.id} label={row.label} />
               ) : (
-                <SheetRow key={row.id} row={row} sheet={sheet} currentKey={currentKey} year={year} />
+                <SheetRow key={row.id} row={row} sheet={sheet} currentKey={currentKey} monthsSoFar={monthsSoFar} year={year} />
               ),
             )}
           </tbody>
@@ -133,18 +131,21 @@ function SheetRow({
   row,
   sheet,
   currentKey,
+  monthsSoFar,
   year,
 }: {
   row: YearSheetRow;
   sheet: { monthKeys: string[] };
   currentKey: string;
+  monthsSoFar: number;
   year: number;
 }) {
   const navigate = useNavigate();
   // Category rows open Bookings with that category, for the month or the whole year.
-  const isCategory = row.kind === "expense" || row.kind === "savings" || row.kind === "income";
+  const isCategory = row.kind === "expense" || row.kind === "savings" || row.kind === "income" || row.kind === "untagged";
+  const filter: Record<string, string> = row.kind === "untagged" ? { uncat: "1" } : { category: row.id };
   const open = (month: string, extra: Record<string, string> = {}) =>
-    navigate(withMonth("/transactions", month, { category: row.id, ...extra }));
+    navigate(withMonth("/transactions", month, { ...filter, ...extra }));
   const clickable = (value: number) => isCategory && Math.abs(value) > 0.004;
   return (
     <tr className={rowClass(row)}>
@@ -154,7 +155,7 @@ function SheetRow({
       {row.months.map((value, i) => (
         <td
           key={sheet.monthKeys[i]}
-          className={`${cellClass(row, value, sheet.monthKeys[i], currentKey)}${clickable(value) ? " sheet-link" : ""}`}
+          className={`${cellClass(row, value, row.budget, sheet.monthKeys[i], currentKey)}${clickable(value) ? " sheet-link" : ""}`}
           title={clickable(value) ? `Show ${row.label} bookings` : undefined}
           onClick={clickable(value) ? () => open(sheet.monthKeys[i]) : undefined}
         >
@@ -162,7 +163,7 @@ function SheetRow({
         </td>
       ))}
       <td
-        className={`col-total ${cellClass(row, row.total, "", currentKey)}${clickable(row.total) ? " sheet-link" : ""}`}
+        className={`col-total ${cellClass(row, row.total, row.budget * monthsSoFar, "", currentKey)}${clickable(row.total) ? " sheet-link" : ""}`}
         title={clickable(row.total) ? `Show all ${row.label} bookings in ${year}` : undefined}
         onClick={clickable(row.total) ? () => open(`${year}-12`, { from: `${year}-01-01`, to: `${year}-12-31` }) : undefined}
       >
@@ -199,12 +200,12 @@ function monthClass(monthKey: string, currentKey: string): string {
   return parts.join(" ");
 }
 
-function cellClass(row: YearSheetRow, value: number, monthKey: string, currentKey: string): string {
+function cellClass(row: YearSheetRow, value: number, budget: number, monthKey: string, currentKey: string): string {
   const parts: string[] = [];
   if (monthKey && monthKey === currentKey) parts.push("current");
   if (monthKey && monthKey > currentKey) parts.push("future");
   if (value === 0) parts.push("zero");
-  if (row.kind === "expense" && row.budget > 0 && value > row.budget) parts.push("over");
+  if (row.kind === "expense" && budget > 0 && value > budget + 0.005) parts.push("over");
   if (row.kind === "grand") parts.push(value >= 0 ? "positive" : "negative");
   return parts.join(" ");
 }

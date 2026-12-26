@@ -6,7 +6,7 @@ import { Money } from "../ui/Money";
 import { StatCard } from "../ui/StatCard";
 import { SectionCard } from "../ui/SectionCard";
 import { EmptyState } from "../ui/EmptyState";
-import { formatDayShort } from "../lib/dates";
+import { daysBetween, formatDayShort } from "../lib/dates";
 import { allLoanOrigins, loanOriginStatus, originKind } from "../lib/lending";
 import { withMonth } from "../hooks/useMonth";
 import type { Transaction } from "../types";
@@ -29,7 +29,7 @@ export function RefundsPage({ month, transactions }: { month: string; transactio
   const refunds = showRefunds ? all : waiting;
   const oldest = waiting[waiting.length - 1];
   const oldestDays = oldest
-    ? Math.round((Date.now() - Date.parse(oldest.origin.valueDate || oldest.origin.bookingDate)) / 86_400_000)
+    ? daysBetween(oldest.origin.valueDate || oldest.origin.bookingDate, new Date().toISOString().slice(0, 10))
     : 0;
   const expected = waiting.reduce((sum, s) => sum + s.outstanding, 0);
 
@@ -39,14 +39,14 @@ export function RefundsPage({ month, transactions }: { month: string; transactio
 
   return (
     <>
-      <PageHeader title="Refunds">Money a shop, your employer or anyone else still owes back · across every month</PageHeader>
+      <PageHeader title="Refunds">What shops, your employer or anyone else still owes you · across every month</PageHeader>
 
       <div className="stats-grid cols-3">
         <StatCard label="Still to come" value={<Money value={expected} />} caption={`${waiting.length} open`} />
         <StatCard label="Closed" value={all.length - waiting.length} caption="Fully refunded or written off" />
         <StatCard
           label="Waiting longest"
-          value={oldest ? `${oldestDays} days` : "—"}
+          value={oldest ? `${oldestDays} day${oldestDays === 1 ? "" : "s"}` : "—"}
           caption={oldest ? `${oldest.origin.counterparty || "Booking"} · ${formatDayShort(oldest.origin.valueDate || oldest.origin.bookingDate)}` : "Nothing open"}
         />
       </div>
@@ -78,7 +78,7 @@ export function RefundsPage({ month, transactions }: { month: string; transactio
           columns={[
             {
               title: "Date",
-              width: 88,
+              width: 116,
               render: (_, status) => formatDayShort(status.origin.valueDate || status.origin.bookingDate),
             },
             {

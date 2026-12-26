@@ -20,11 +20,7 @@ import { PATHS } from "../nav";
 import { APP_NAME, APP_TAGLINE } from "../brand";
 
 const ITEMS = [
-  {
-    type: "group" as const,
-    label: "Today",
-    children: [{ key: PATHS.overview, icon: <HomeOutlined />, label: "Home" }],
-  },
+  { key: PATHS.overview, icon: <HomeOutlined />, label: "Home" },
   {
     type: "group" as const,
     label: "Money in & out",
@@ -42,12 +38,8 @@ const ITEMS = [
     children: [
       { key: PATHS.budgets, icon: <PieChartOutlined />, label: "Budgets" },
       { key: PATHS.report, icon: <TableOutlined />, label: "Year" },
+      { key: PATHS.contracts, icon: <FileTextOutlined />, label: "Contracts" },
     ],
-  },
-  {
-    type: "group" as const,
-    label: "Recurring",
-    children: [{ key: PATHS.contracts, icon: <FileTextOutlined />, label: "Contracts" }],
   },
   {
     type: "group" as const,
@@ -60,7 +52,7 @@ const ITEMS = [
   },
 ];
 
-export function Brand() {
+function Brand() {
   return (
     <div className="app-brand">
       <img className="app-brand-mark" src="/logo.svg" width={40} height={40} alt="" />

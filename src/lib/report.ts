@@ -1,3 +1,4 @@
+import { round2 } from "./money";
 import { summarizeMonth } from "./summary";
 import { compareCategories } from "../data/categories";
 import type { Category, Transaction } from "../types";
@@ -7,6 +8,7 @@ export type SheetRowKind =
   | "expense"
   | "savings"
   | "income"
+  | "untagged"
   | "total-expense"
   | "total-savings"
   | "total-income"
@@ -48,6 +50,7 @@ export function buildYearSheet(
   const rows: YearSheetRow[] = [];
   let number = 0;
   const expenseRows = expenses.map((cat) => categoryRow(cat, ++number, "expense", summaries, (raw) => -raw));
+  addUntagged(expenseRows, "untagged-out", summaries.map((s) => s.untaggedOut));
   const totalExpense = sumRows("total-expense", "total-expense", "Total Expense", expenseRows);
   rows.push(sectionRow("Expenses"), ...expenseRows, totalExpense);
 
@@ -56,13 +59,14 @@ export function buildYearSheet(
   if (savingsRows.length) rows.push(sectionRow("Savings"), ...savingsRows, totalSavings);
 
   const incomeRows = incomes.map((cat, i) => categoryRow(cat, i + 1, "income", summaries, (raw) => raw));
+  addUntagged(incomeRows, "untagged-in", summaries.map((s) => s.untaggedIn));
   const totalIncome = sumRows("total-income", "total-income", "Total Income", incomeRows);
   rows.push(sectionRow("Income"), ...incomeRows, totalIncome);
 
   rows.push({
     id: "grand",
     number: "",
-    label: "Grand Total",
+    label: "Left over",
     budget: round2(totalIncome.budget - totalExpense.budget - totalSavings.budget),
     months: totalIncome.months.map((value, i) => round2(value - totalExpense.months[i] - totalSavings.months[i])),
     total: round2(totalIncome.total - totalExpense.total - totalSavings.total),
@@ -70,6 +74,12 @@ export function buildYearSheet(
   });
 
   return { year, monthKeys, headers, rows };
+}
+
+/** Without these the totals would not match Home, which counts every booking. */
+function addUntagged(rows: YearSheetRow[], id: string, months: number[]) {
+  const total = round2(months.reduce((sum, value) => sum + value, 0));
+  if (total > 0) rows.push({ id, number: "", label: "No category yet", budget: 0, months, total, kind: "untagged" });
 }
 
 function sectionRow(label: string): YearSheetRow {
@@ -139,6 +149,3 @@ function csvMoney(value: number): string {
   return value.toFixed(2);
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
