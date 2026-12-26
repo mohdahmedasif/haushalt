@@ -94,7 +94,7 @@ export function ReportPage({
               <th className="col-budget">Budget</th>
               {sheet.headers.map((header, i) => (
                 <th key={header} className={monthClass(sheet.monthKeys[i], currentKey)}>
-                  {header.replace("-", " ")}
+                  {header.split("-")[0]}
                 </th>
               ))}
               <th className="col-total">Total</th>
@@ -150,7 +150,7 @@ function SheetRow({
     <tr className={rowClass(row)}>
       <td className="sticky-num">{row.number}</td>
       <td className="sticky-name">{row.label}</td>
-      <td className="col-budget">{formatSheetNumber(row.budget)}</td>
+      <td className="col-budget"><SheetAmount value={row.budget} /></td>
       {row.months.map((value, i) => (
         <td
           key={sheet.monthKeys[i]}
@@ -158,7 +158,7 @@ function SheetRow({
           title={clickable(value) ? `Show ${row.label} bookings` : undefined}
           onClick={clickable(value) ? () => open(sheet.monthKeys[i]) : undefined}
         >
-          {formatSheetNumber(value)}
+          <SheetAmount value={value} />
         </td>
       ))}
       <td
@@ -166,9 +166,22 @@ function SheetRow({
         title={clickable(row.total) ? `Show all ${row.label} bookings in ${year}` : undefined}
         onClick={clickable(row.total) ? () => open(`${year}-12`, { from: `${year}-01-01`, to: `${year}-12-31` }) : undefined}
       >
-        {formatSheetNumber(row.total)}
+        <SheetAmount value={row.total} />
       </td>
     </tr>
+  );
+}
+
+const wholeEuros = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+
+/** With cents where they fit, in whole euros where they don't (the width decides, in CSS). */
+function SheetAmount({ value }: { value: number }) {
+  if (value === 0) return <>{formatSheetNumber(value)}</>;
+  return (
+    <>
+      <span className="sheet-full">{formatSheetNumber(value)}</span>
+      <span className="sheet-short">{wholeEuros.format(value)}</span>
+    </>
   );
 }
 

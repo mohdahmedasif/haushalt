@@ -1558,6 +1558,7 @@ body,
 
 /* The page scrolls, not the table; it only scrolls sideways on narrow screens. */
 .sheet-wrap {
+  container-type: inline-size;
   overflow-x: auto;
   overflow-y: hidden;
   background: var(--surface);
@@ -1567,7 +1568,6 @@ body,
 }
 
 .sheet {
-  min-width: 1320px;
   border-collapse: separate;
   border-spacing: 0;
   font-variant-numeric: tabular-nums;
@@ -1578,8 +1578,9 @@ body,
 .sheet td {
   text-align: right;
   white-space: nowrap;
-  padding: 8px 10px;
-  font-size: 12.5px;
+  /* Shrinks with the table so all twelve months fit without scrolling. */
+  padding: 8px clamp(3px, calc(1.2cqw - 9.5px), 10px);
+  font-size: clamp(10.5px, 1.03cqw, 12.5px);
   border-bottom: 1px solid var(--border);
   border-right: 1px solid #f3efe6;
 }
@@ -1590,8 +1591,8 @@ body,
   z-index: 3;
   background: #2c3a32;
   color: rgba(255, 255, 255, 0.88);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  font-size: clamp(9.5px, 0.95cqw, 11px);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   font-weight: 600;
   border-right-color: rgba(255, 255, 255, 0.08);
@@ -1609,17 +1610,18 @@ body,
   position: sticky;
   left: 0;
   z-index: 2;
-  min-width: 32px;
-  width: 32px;
+  min-width: 26px;
+  width: 26px;
   color: var(--muted);
   background: var(--surface);
 }
 
 .sheet .sticky-name {
   position: sticky;
-  left: 32px;
+  left: 26px;
   z-index: 2;
-  min-width: 200px;
+  min-width: 104px;
+  white-space: normal;
   background: var(--surface);
   font-weight: 600;
 }
@@ -1668,6 +1670,10 @@ body,
 .sheet td.current {
   background: var(--primary-soft);
   box-shadow: inset 0 -2px 0 var(--primary);
+}
+
+.sheet thead th.current {
+  color: var(--primary);
 }
 
 .sheet td.future,
@@ -1719,7 +1725,6 @@ body,
   font-weight: 700;
   background: #f8f1e4;
   border-top: 2px solid var(--gold);
-  font-size: 13px;
 }
 
 .sheet tr.sheet-grand .sticky-num,
@@ -1727,6 +1732,21 @@ body,
 .sheet tr.sheet-grand .col-budget,
 .sheet tr.sheet-grand .col-total {
   background: #f8f1e4;
+}
+
+.sheet-short {
+  display: none;
+}
+
+/* Too narrow for cents in every month: whole euros instead of a scrollbar. */
+@container (max-width: 980px) {
+  .sheet-full {
+    display: none;
+  }
+
+  .sheet-short {
+    display: inline;
+  }
 }
 
 .sheet td.positive { color: var(--positive); }
