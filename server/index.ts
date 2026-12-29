@@ -1244,6 +1244,8 @@ function previewImport(csvText: string): ImportPreviewRow[] {
         ? "Same End-to-End reference — already imported (pending booking that later settled)"
         : match.kind === "settled"
           ? "Same purpose, amount and value date — already imported"
+          : match.kind === "atm"
+            ? "Same amount and minute — the pending withdrawal, now settled"
           : "Exact match of date, amount, payee, purpose and references";
     return { row, status: "duplicate" as const, existingId: match.tx.id, reason };
   });
@@ -1311,7 +1313,7 @@ function commitImport(fileName: string, preview: ImportPreviewRow[], includeSoft
       if (item.status !== "duplicate" || !item.existingId) continue;
       const existing = getTransaction(item.existingId);
       if (!existing) continue;
-      if (existing.bookingDate === item.row.bookingDate && existing.fingerprint === item.row.fingerprint) continue;
+      if (existing.bookingDate === item.row.bookingDate && existing.fingerprint === item.row.fingerprint && existing.info === item.row.info) continue;
       adoptImportedDetails(item.existingId, item.row);
     }
     const batch = {

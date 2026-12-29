@@ -380,9 +380,7 @@ export function ensureSeedCategories(): void {
   }
   // Only when the tax categories are new here, so rules changed later are left alone.
   if (added.has("tax_refund")) {
-    for (const r of SEED_RULES.filter((rule) => rule.categoryId === "tax_refund")) {
-      db.prepare("UPDATE rules SET category_id = ? WHERE id = ? AND category_id = 'tax_return'").run(r.categoryId, r.id);
-    }
+    db.prepare("UPDATE rules SET category_id = 'tax_refund' WHERE id LIKE 'r-tax-%' AND category_id = 'tax_return'").run();
   }
   if (added.has("income_tax")) {
     for (const r of SEED_RULES.filter((rule) => rule.categoryId === "income_tax")) {
@@ -1286,7 +1284,19 @@ export function mergeSplitParts(lines: SplitLine[]): SplitLine[] {
   return out;
 }
 
-export type ImportMatchKind = "fingerprint" | "endToEnd" | "settled" | "soft";
+export type ImportMatchKind = "fingerprint" | "endToEnd" | "settled" | "atm" | "soft";
+
+function isPending(info: string): boolean {
+  return /vorgemerkt/i.test(info);
+}
+
+/** Day and minute of a card or ATM booking: "17.12/20.05UHR" and "2026-12-17T20:05" both give "12-17 20:05". */
+function cardMinute(purpose: string): string | null {
+  const settled = purpose.match(/\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (settled) return `${settled[1]}-${settled[2]} ${settled[3]}:${settled[4]}`;
+  const pending = purpose.match(/(\d{2})\.(\d{2})\/(\d{2})\.(\d{2})\s?UHR/i);
+  return pending ? `${pending[2]}-${pending[1]} ${pending[3]}:${pending[4]}` : null;
+}
 
 export function findImportMatch(row: ParsedRow): { kind: ImportMatchKind; tx: Transaction } | null {
   const byFingerprint = db.prepare("SELECT * FROM transactions WHERE fingerprint = ?").get(row.fingerprint) as
@@ -1319,6 +1329,21 @@ export function findImportMatch(row: ParsedRow): { kind: ImportMatchKind; tx: Tr
     if (found) return { kind: "settled", tx: rowToTransaction(found) };
   }
 
+  // An ATM withdrawal is worded differently once it settles; the amount and the minute stay the same.
+  const minute = cardMinute(row.purpose);
+  if (minute && !isPending(row.info)) {
+    const found = db
+      .prepare(
+        `SELECT * FROM transactions
+         WHERE source = 'bank' AND info LIKE '%vorgemerkt%' AND ROUND(amount * 100) = ROUND(? * 100)
+           AND ABS(julianday(booking_date) - julianday(?)) <= 14`,
+      )
+      .all(row.amount, row.bookingDate)
+      .map((hit) => rowToTransaction(hit as Record<string, unknown>))
+      .find((tx) => cardMinute(tx.purpose) === minute);
+    if (found) return { kind: "atm", tx: found };
+  }
+
   const date = valueDate || row.bookingDate;
   const soft = db
     .prepare(
@@ -1339,9 +1364,11 @@ export function adoptImportedDetails(id: string, row: ParsedRow): void {
   db.prepare(
     `UPDATE transactions
      SET fingerprint = ?, booking_date = ?, value_date = ?, booking_text = ?,
-         end_to_end_ref = ?, purpose = ?
+         end_to_end_ref = ?, purpose = ?, info = ?
      WHERE id = ?`,
-  ).run(row.fingerprint, row.bookingDate, row.valueDate, row.bookingText, row.endToEndRef, row.purpose, id);
+  ).run(row.fingerprint, row.bookingDate, row.valueDate, row.bookingText, row.endToEndRef, row.purpose, row.info, id);
+  const tx = getTransaction(id);
+  if (tx) syncWalletForBankTransfer(tx);
 }
 
 function rowToTransaction(r: Record<string, unknown>): Transaction {
