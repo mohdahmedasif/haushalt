@@ -300,6 +300,7 @@ function fieldValue(
 
 const INCOME_CATEGORIES = new Set([
   "salary",
+  "tax_refund",
   "tax_return",
   "reimbursement",
   "other_income",

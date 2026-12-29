@@ -35,9 +35,11 @@ export const SEED_RULES: CategoryRule[] = [
   rule("r-radio2", 11, "taxation", "counterparty", "ARD ZDF"),
   rule("r-radio3", 12, "taxation", "purpose", "Rundfunkbeitrag"),
 
-  rule("r-tax-finanzamt", 10, "tax_return", "counterparty", "Finanzamt"),
-  rule("r-tax-finanzkasse", 10, "tax_return", "counterparty", "Finanzkasse"),
-  rule("r-tax-est-veranl", 9, "tax_return", "purpose", "EST-VERANL"),
+  rule("r-tax-finanzamt", 10, "tax_refund", "counterparty", "Finanzamt"),
+  rule("r-tax-finanzkasse", 10, "tax_refund", "counterparty", "Finanzkasse"),
+  rule("r-tax-est-veranl", 9, "tax_refund", "purpose", "EST-VERANL"),
+  rule("r-tax-out-finanzamt", 10, "income_tax", "counterparty", "Finanzamt"),
+  rule("r-tax-out-finanzkasse", 10, "income_tax", "counterparty", "Finanzkasse"),
   rule("r-tax-taxfix", 10, "taxation", "counterparty", "Taxfix"),
 
   rule("r-atm", 5, "to_cash", "bookingText", "BARGELDAUSZAHLUNG"),

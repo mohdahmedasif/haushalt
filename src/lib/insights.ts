@@ -175,7 +175,7 @@ function isTaxfix(tx: Transaction): boolean {
 
 function isFinanzamtRefund(tx: Transaction): boolean {
   if (tx.amount <= 0) return false;
-  if (tx.categoryId === "tax_return") return true;
+  if (tx.categoryId === "tax_refund" || tx.categoryId === "tax_return") return true;
   const blob = `${tx.counterparty} ${tx.purpose} ${tx.bookingText}`;
   return /finanz(amt|kasse)/i.test(blob) || /EST[- ]?VERANL/i.test(blob);
 }

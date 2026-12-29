@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { suggestCategory } from "../src/lib/categorize.ts";
 
 const dataDir = mkdtempSync(join(tmpdir(), "haushalt-merge-"));
 process.env.HAUSHALT_DATA_DIR = dataDir;
@@ -15,6 +16,7 @@ before(async () => {
 
 after(() => {
   store.deleteLedger("merge-test");
+  store.deleteLedger("tax");
   store.deleteLedger("fresh");
   rmSync(dataDir, { recursive: true, force: true });
 });
@@ -104,4 +106,30 @@ test("a new ledger starts with the merged set and needs no backup", () => {
   const backups = join(dataDir, "backups");
   const names = readdirSync(dataDir).includes("backups") ? readdirSync(backups) : [];
   assert.ok(names.every((name) => !name.startsWith("fresh-")));
+});
+
+test("an existing ledger gets the tax categories, and tax office bookings follow their sign", () => {
+  store.withProfile("tax", () => {
+    store.db.exec("DELETE FROM categories WHERE id IN ('income_tax', 'tax_refund')");
+    store.db.exec("DELETE FROM rules WHERE category_id = 'income_tax'");
+    store.db.exec("UPDATE rules SET category_id = 'tax_return' WHERE category_id = 'tax_refund'");
+    store.ensureSeedCategories();
+
+    const kind = (id: string) => store.listCategories().find((c) => c.id === id)?.kind;
+    assert.deepEqual([kind("income_tax"), kind("tax_refund")], ["expense", "income"]);
+    const guess = (amount: number) =>
+      suggestCategory(
+        { amount, bookingText: "", purpose: "", counterparty: "Finanzamt Example", iban: "" },
+        store.listRules(),
+        [],
+      )?.categoryId;
+    assert.deepEqual([guess(-200), guess(200)], ["income_tax", "tax_refund"]);
+
+    store.db.exec("UPDATE rules SET category_id = 'tax_return' WHERE id = 'r-tax-finanzamt'");
+    store.db.exec("DELETE FROM rules WHERE id = 'r-tax-out-finanzamt'");
+    store.ensureSeedCategories();
+    const rules = store.listRules();
+    assert.equal(rules.find((r) => r.id === "r-tax-finanzamt")!.categoryId, "tax_return", "a later change is kept");
+    assert.ok(!rules.some((r) => r.id === "r-tax-out-finanzamt"), "a deleted rule stays deleted");
+  });
 });

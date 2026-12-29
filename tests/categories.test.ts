@@ -91,3 +91,9 @@ test("money in, tagged with a spending category, lowers that spending", () => {
   assert.equal(s.leftover, 1930);
   assert.ok(categoriesForAmount(cats, 30).some((c) => c.id === "shopping"));
 });
+
+test("tax categories show in the picker before they are ever used", () => {
+  for (const id of ["income_tax", "tax_refund"]) {
+    assert.equal(isDormant({ ...cats.find((c) => c.id === id)!, lastUsed: null }), false);
+  }
+});

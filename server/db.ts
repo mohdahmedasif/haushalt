@@ -352,8 +352,9 @@ export function ensureSeedCategories(): void {
     `INSERT OR IGNORE INTO categories (id, name, kind, budget, color, sort, exclude_from_budget, show_in_report)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  const added = new Set<string>();
   for (const c of SEED_CATEGORIES) {
-    insertCat.run(
+    const { changes } = insertCat.run(
       c.id,
       c.name,
       c.kind,
@@ -363,6 +364,7 @@ export function ensureSeedCategories(): void {
       c.excludeFromBudget ? 1 : 0,
       c.showInReport ? 1 : 0,
     );
+    if (changes) added.add(c.id);
   }
   const rename = db.prepare("UPDATE categories SET name=? WHERE id=? AND name=?");
   rename.run("Lent Out", "loan_out", "Money back (expected)");
@@ -375,6 +377,17 @@ export function ensureSeedCategories(): void {
   );
   for (const r of SEED_RULES.filter((rule) => rule.id === "r-cash-deposit" || rule.id === "r-cash-deposit2")) {
     insertRule.run(r.id, r.priority, r.categoryId, r.field, r.match, r.value, r.note ?? "", r.learned ? 1 : 0);
+  }
+  // Only when the tax categories are new here, so rules changed later are left alone.
+  if (added.has("tax_refund")) {
+    for (const r of SEED_RULES.filter((rule) => rule.categoryId === "tax_refund")) {
+      db.prepare("UPDATE rules SET category_id = ? WHERE id = ? AND category_id = 'tax_return'").run(r.categoryId, r.id);
+    }
+  }
+  if (added.has("income_tax")) {
+    for (const r of SEED_RULES.filter((rule) => rule.categoryId === "income_tax")) {
+      insertRule.run(r.id, r.priority, r.categoryId, r.field, r.match, r.value, r.note ?? "", r.learned ? 1 : 0);
+    }
   }
   migrateZakatToDonation();
   removeCashUnclassified();

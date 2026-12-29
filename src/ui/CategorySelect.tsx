@@ -7,6 +7,8 @@ import type { Category, CategoryKind } from "../types";
 /** "Paid back" is set by linking a reimbursement, not picked by hand. */
 const LINK_ONLY = new Set(["loan_in"]);
 const SEED_IDS = new Set(SEED_CATEGORIES.map((c) => c.id));
+/** Tax comes about once a year, so these never count as unused. */
+const ALWAYS_SHOWN = new Set(["income_tax", "tax_refund"]);
 const UNUSED_AFTER_MONTHS = 6;
 
 export function categoriesForAmount(categories: Category[], amount?: number): Category[] {
@@ -21,10 +23,10 @@ export function categoriesForAmount(categories: Category[], amount?: number): Ca
 
 /**
  * Hidden from pickers until "Show all": a built-in category never used, or any
- * category with no booking in the last six months. Transfers always show.
+ * category with no booking in the last six months. Transfers and tax always show.
  */
 export function isDormant(category: Category, today = currentMonth()): boolean {
-  if (category.kind === "transfer" || category.lastUsed === undefined) return false;
+  if (ALWAYS_SHOWN.has(category.id) || category.kind === "transfer" || category.lastUsed === undefined) return false;
   if (category.lastUsed === null) return SEED_IDS.has(category.id);
   return category.lastUsed.slice(0, 7) < addMonths(today, -UNUSED_AFTER_MONTHS);
 }
