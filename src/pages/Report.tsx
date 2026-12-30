@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { withMonth } from "../hooks/useMonth";
 import { Button, Flex, InputNumber } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
-import { formatEur, formatSheetNumber } from "../lib/money";
+import { formatSheetNumber } from "../lib/money";
 import { currentMonth, firstBookedMonth } from "../lib/dates";
-import { buildYearSheet, yearSheetToCsv, type YearSheetRow } from "../lib/report";
+import { buildYearSheet, isEmptyRow, shownMonths, yearSheetToCsv, type YearSheetRow } from "../lib/report";
 import { PageHeader } from "../ui/PageHeader";
 import { Money } from "../ui/Money";
 import { StatCard } from "../ui/StatCard";
@@ -30,7 +30,7 @@ export function ReportPage({
   // Budgets are per month, so a year total is over only against the months booked so far.
   const firstMonth = firstBookedMonth(transactions) ?? currentKey;
   const monthsSoFar = sheet.monthKeys.filter((key) => key >= firstMonth && key <= currentKey).length;
-  const totalSavings = sheet.rows.find((r) => r.kind === "total-savings");
+  const months = shownMonths(sheet, firstMonth, currentKey);
   const totalExpense = sheet.rows.find((r) => r.kind === "total-expense");
   const totalIncome = sheet.rows.find((r) => r.kind === "total-income");
   const grand = sheet.rows.find((r) => r.kind === "grand");
@@ -69,13 +69,10 @@ export function ReportPage({
           <div className="stat-value hero">
             <Money value={grand?.total ?? 0} />
           </div>
-          <div className="stat-caption">
-            {totalSavings?.total ? `After ${formatEur(totalSavings.total)} put aside` : "Income minus expenses"}
-          </div>
         </div>
         <StatCard
           label="Expenses"
-          value={<Money value={-(totalExpense?.total ?? 0)} />}
+          value={<Money value={0 - (totalExpense?.total ?? 0)} />}
         />
         <StatCard
           label="Income"
@@ -84,26 +81,25 @@ export function ReportPage({
       </div>
 
       <div className="sheet-wrap">
-        <table className="sheet">
+        <table className={`sheet${months.length > 7 ? " many" : ""}`}>
           <thead>
             <tr>
-              <th className="sticky-num">#</th>
               <th className="sticky-name">Category</th>
               <th className="col-budget">Budget</th>
-              {sheet.headers.map((header, i) => (
-                <th key={header} className={monthClass(sheet.monthKeys[i], currentKey)}>
-                  {header.split("-")[0]}
+              {months.map((i) => (
+                <th key={sheet.monthKeys[i]} className={monthClass(sheet.monthKeys[i], currentKey)}>
+                  {sheet.headers[i].split("-")[0]}
                 </th>
               ))}
               <th className="col-total">Total</th>
             </tr>
           </thead>
           <tbody>
-            {sheet.rows.map((row) =>
+            {sheet.rows.filter((row) => !isEmptyRow(row)).map((row) =>
               row.kind === "section" ? (
-                <SectionRow key={row.id} label={row.label} />
+                <SectionRow key={row.id} label={row.label} columns={months.length + 3} />
               ) : (
-                <SheetRow key={row.id} row={row} sheet={sheet} currentKey={currentKey} monthsSoFar={monthsSoFar} year={year} />
+                <SheetRow key={row.id} row={row} sheet={sheet} shown={months} currentKey={currentKey} monthsSoFar={monthsSoFar} year={year} />
               ),
             )}
           </tbody>
@@ -113,16 +109,10 @@ export function ReportPage({
   );
 }
 
-function SectionRow({ label }: { label: string }) {
+function SectionRow({ label, columns }: { label: string; columns: number }) {
   return (
     <tr className="sheet-section">
-      <td className="sticky-num" />
-      <td className="sticky-name">{label}</td>
-      <td className="col-budget" />
-      {Array.from({ length: 12 }, (_, i) => (
-        <td key={i} />
-      ))}
-      <td className="col-total" />
+      <td colSpan={columns}>{label}</td>
     </tr>
   );
 }
@@ -130,12 +120,14 @@ function SectionRow({ label }: { label: string }) {
 function SheetRow({
   row,
   sheet,
+  shown,
   currentKey,
   monthsSoFar,
   year,
 }: {
   row: YearSheetRow;
   sheet: { monthKeys: string[] };
+  shown: number[];
   currentKey: string;
   monthsSoFar: number;
   year: number;
@@ -149,10 +141,9 @@ function SheetRow({
   const clickable = (value: number) => isCategory && Math.abs(value) > 0.004;
   return (
     <tr className={rowClass(row)}>
-      <td className="sticky-num">{row.number}</td>
       <td className="sticky-name">{row.label}</td>
       <td className="col-budget"><SheetAmount value={row.budget} /></td>
-      {row.months.map((value, i) => (
+      {shown.map((i) => [i, row.months[i]]).map(([i, value]) => (
         <td
           key={sheet.monthKeys[i]}
           className={`${cellClass(row, value, row.budget, sheet.monthKeys[i], currentKey)}${clickable(value) ? " sheet-link" : ""}`}
@@ -189,8 +180,7 @@ function SheetAmount({ value }: { value: number }) {
 function rowClass(row: YearSheetRow): string {
   if (row.kind === "total-expense" || row.kind === "total-income" || row.kind === "total-savings") return "sheet-total";
   if (row.kind === "grand") return "sheet-grand";
-  if (row.kind === "income") return "sheet-income";
-  return "sheet-expense";
+  return "";
 }
 
 function monthClass(monthKey: string, currentKey: string): string {

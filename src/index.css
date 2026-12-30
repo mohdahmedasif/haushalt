@@ -1530,107 +1530,92 @@ body,
 .sheet td {
   text-align: right;
   white-space: nowrap;
-  /* Shrinks with the table so all twelve months fit without scrolling. */
-  padding: 8px clamp(3px, calc(1.2cqw - 9.5px), 10px);
+  /* Shrinks with the table, so every month fits without scrolling. */
+  padding: 10px clamp(4px, 1.4cqw, 16px);
+  font-size: clamp(11px, 1.5cqw, 13px);
+  border-bottom: 1px solid #f1ede4;
+}
+
+.sheet.many th,
+.sheet.many td {
+  padding-inline: clamp(3px, calc(1.2cqw - 9.5px), 10px);
   font-size: clamp(10.5px, 1.03cqw, 12.5px);
-  border-bottom: 1px solid var(--border);
-  border-right: 1px solid #f3efe6;
 }
 
 .sheet th {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: #2c3a32;
-  color: rgba(255, 255, 255, 0.88);
-  font-size: clamp(9.5px, 0.95cqw, 11px);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  font-weight: 600;
-  border-right-color: rgba(255, 255, 255, 0.08);
-  border-bottom-color: transparent;
-}
-
-.sheet th.sticky-num,
-.sheet td.sticky-num,
-.sheet th.sticky-name,
-.sheet td.sticky-name {
-  text-align: left;
-}
-
-.sheet .sticky-num {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  min-width: 26px;
-  width: 26px;
   color: var(--muted);
-  background: var(--surface);
+  font-weight: 500;
+  background: #faf8f4;
+  border-bottom-color: var(--border);
 }
 
 .sheet .sticky-name {
   position: sticky;
-  left: 26px;
+  left: 0;
   z-index: 2;
   min-width: 104px;
+  text-align: left;
   white-space: normal;
   background: var(--surface);
+}
+
+.sheet.many .sticky-name,
+.sheet .sticky-name,
+.sheet .sheet-section td {
+  padding-left: clamp(10px, 1.8cqw, 22px);
+}
+
+.sheet.many .col-total,
+.sheet .col-total {
+  padding-right: clamp(10px, 1.8cqw, 22px);
   font-weight: 600;
 }
 
-.sheet thead .sticky-num,
 .sheet thead .sticky-name {
-  z-index: 5;
-  background: #2c3a32;
-  color: rgba(255, 255, 255, 0.88);
+  background: #faf8f4;
 }
 
 .sheet .col-budget {
-  background: #faf8f3;
+  color: var(--muted);
+}
+
+.sheet .current {
+  background: #f3f7f4;
+}
+
+.sheet th.current {
+  color: var(--primary);
   font-weight: 600;
 }
 
-.sheet thead .col-budget,
-.sheet thead .col-total {
-  background: #24312a;
-}
-
-.sheet .col-total {
-  background: #f3f7f4;
-  font-weight: 700;
-}
-
-.sheet tbody tr.sheet-expense:nth-child(even) td {
-  background: #faf8f3;
-}
-
-.sheet tbody tr.sheet-expense:nth-child(even) .sticky-num,
-.sheet tbody tr.sheet-expense:nth-child(even) .sticky-name {
-  background: #faf8f3;
-}
-
-.sheet tbody tr.sheet-income td {
-  background: #f3f7f4;
-}
-
-.sheet tbody tr.sheet-income .sticky-num,
-.sheet tbody tr.sheet-income .sticky-name {
-  background: #f3f7f4;
-}
-
-.sheet th.current,
-.sheet td.current {
-  background: var(--primary-soft);
-  box-shadow: inset 0 -2px 0 var(--primary);
-}
-
-.sheet thead th.current {
-  color: var(--primary);
-}
-
-.sheet td.future,
-.sheet th.future {
+.sheet .future {
   opacity: 0.45;
+}
+
+.sheet tbody tr:not(.sheet-section):hover td {
+  background: #faf8f4;
+}
+
+.sheet .sheet-section td {
+  padding-top: 24px;
+  padding-bottom: 8px;
+  text-align: left;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sheet .sheet-total td {
+  font-weight: 600;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
+}
+
+.sheet .sheet-grand td {
+  padding-block: 16px;
+  font-weight: 700;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
 }
 
 .sheet td.zero {
@@ -1640,51 +1625,10 @@ body,
 
 .sheet td.over {
   color: var(--negative);
-  background: #fdf2f0;
-  font-weight: 700;
 }
 
-.sheet tr.sheet-section td {
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  padding-top: 12px;
-  padding-bottom: 12px;
-  border-right: 0;
-}
-
-.sheet tr.sheet-section .sticky-num,
-.sheet tr.sheet-section .sticky-name {
-  background: var(--primary-soft);
-}
-
-.sheet tr.sheet-total td {
-  font-weight: 700;
-  background: #e8f0ea;
-  border-top: 1px solid #b8cfc0;
-}
-
-.sheet tr.sheet-total .sticky-num,
-.sheet tr.sheet-total .sticky-name,
-.sheet tr.sheet-total .col-budget,
-.sheet tr.sheet-total .col-total {
-  background: #e8f0ea;
-}
-
-.sheet tr.sheet-grand td {
-  font-weight: 700;
-  background: #f8f1e4;
-  border-top: 2px solid var(--gold);
-}
-
-.sheet tr.sheet-grand .sticky-num,
-.sheet tr.sheet-grand .sticky-name,
-.sheet tr.sheet-grand .col-budget,
-.sheet tr.sheet-grand .col-total {
-  background: #f8f1e4;
-}
+.sheet td.positive { color: var(--positive); }
+.sheet td.negative { color: var(--negative); }
 
 .sheet-short {
   display: none;
@@ -1692,17 +1636,45 @@ body,
 
 /* Too narrow for cents in every month: whole euros instead of a scrollbar. */
 @container (max-width: 980px) {
-  .sheet-full {
+  .sheet.many .sheet-full {
     display: none;
   }
 
-  .sheet-short {
+  .sheet.many .sheet-short {
     display: inline;
   }
 }
 
-.sheet td.positive { color: var(--positive); }
-.sheet td.negative { color: var(--negative); }
+@container (max-width: 640px) {
+  .sheet .sheet-full {
+    display: none;
+  }
+
+  .sheet .sheet-short {
+    display: inline;
+  }
+}
+
+@container (max-width: 460px) {
+  .sheet .col-budget {
+    display: none;
+  }
+
+  .sheet:not(.many) th,
+  .sheet:not(.many) td {
+    padding-inline: 3px;
+  }
+
+  .sheet:not(.many) .sticky-name,
+  .sheet .sheet-section td {
+    min-width: 88px;
+    padding-left: 10px;
+  }
+
+  .sheet:not(.many) .col-total {
+    padding-right: 10px;
+  }
+}
 
 @media (max-width: 991px) {
   .app-header,

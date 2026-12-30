@@ -76,7 +76,7 @@ export function BudgetsPage({
             <Money value={leftover} />
           </div>
           <div className="stat-caption">
-            If every month goes to plan{savingsCap > 0 ? `, after ${formatEur(savingsCap)} put aside` : ""}
+            If every month goes to plan
           </div>
         </div>
         <StatCard
@@ -179,7 +179,7 @@ function Section({
 }) {
   const cap = rows.reduce((sum, c) => sum + planned(c, draft), 0);
   const used = rows.reduce((sum, c) => sum + spentAmount(c, summary.byCategory[c.id] ?? 0), 0);
-  const verb = rows.every((c) => c.kind === "income") ? "received" : rows.every((c) => c.kind === "savings") ? "put aside" : "spent";
+  const verb = rows.every((c) => c.kind === "income") ? "received" : rows.every((c) => c.kind === "savings") ? "saved" : "spent";
 
   return (
     <SectionCard

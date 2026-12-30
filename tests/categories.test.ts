@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SEED_CATEGORIES, compareCategories } from "../src/data/categories.ts";
 import { summarizeMonth } from "../src/lib/summary.ts";
-import { buildYearSheet } from "../src/lib/report.ts";
+import { buildYearSheet, isEmptyRow, shownMonths } from "../src/lib/report.ts";
 import { categoriesForAmount, isDormant } from "../src/ui/CategorySelect.tsx";
 import type { Category } from "../src/types.ts";
 import { tx } from "./helpers.ts";
@@ -96,4 +96,17 @@ test("tax categories show in the picker before they are ever used", () => {
   for (const id of ["income_tax", "tax_refund"]) {
     assert.equal(isDormant({ ...cats.find((c) => c.id === id)!, lastUsed: null }), false);
   }
+});
+
+test("the year table shows booked months only, and leaves out empty categories", () => {
+  const ledger = [
+    tx({ amount: -100, categoryId: "groceries", valueDate: "2026-03-05" }),
+    tx({ amount: -120, categoryId: "education", valueDate: "2026-04-05", spreadMonths: 3, spreadStart: "2026-04" }),
+  ];
+  const sheet = buildYearSheet(2026, ledger, cats);
+  const names = (list: number[]) => list.map((i) => sheet.headers[i].slice(0, 3));
+  assert.deepEqual(names(shownMonths(sheet, "2026-03", "2026-04")), ["Mar", "Apr", "May", "Jun"], "a spread bill still shows");
+  const shown = sheet.rows.filter((row) => row.kind === "expense" && !isEmptyRow(row)).map((row) => row.id);
+  assert.deepEqual(shown.sort(), ["education", "groceries"]);
+  assert.equal(shownMonths(buildYearSheet(2024, ledger, cats), "2026-03", "2026-04").length, 12);
 });

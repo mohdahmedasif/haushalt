@@ -51,16 +51,16 @@ export function buildYearSheet(
   let number = 0;
   const expenseRows = expenses.map((cat) => categoryRow(cat, ++number, "expense", summaries, (raw) => -raw));
   addUntagged(expenseRows, "untagged-out", summaries.map((s) => s.untaggedOut));
-  const totalExpense = sumRows("total-expense", "total-expense", "Total Expense", expenseRows);
+  const totalExpense = sumRows("total-expense", "total-expense", "Total expenses", expenseRows);
   rows.push(sectionRow("Expenses"), ...expenseRows, totalExpense);
 
   const savingsRows = savings.map((cat) => categoryRow(cat, ++number, "savings", summaries, (raw) => -raw));
-  const totalSavings = sumRows("total-savings", "total-savings", "Total Savings", savingsRows);
+  const totalSavings = sumRows("total-savings", "total-savings", "Total savings", savingsRows);
   if (savingsRows.length) rows.push(sectionRow("Savings"), ...savingsRows, totalSavings);
 
   const incomeRows = incomes.map((cat, i) => categoryRow(cat, i + 1, "income", summaries, (raw) => raw));
   addUntagged(incomeRows, "untagged-in", summaries.map((s) => s.untaggedIn));
-  const totalIncome = sumRows("total-income", "total-income", "Total Income", incomeRows);
+  const totalIncome = sumRows("total-income", "total-income", "Total income", incomeRows);
   rows.push(sectionRow("Income"), ...incomeRows, totalIncome);
 
   rows.push({
@@ -74,6 +74,23 @@ export function buildYearSheet(
   });
 
   return { year, monthKeys, headers, rows };
+}
+
+/** Months worth a column: booked so far, plus any other month with an amount. All twelve when there is nothing yet. */
+export function shownMonths(sheet: YearSheet, firstMonth: string, currentMonth: string): number[] {
+  const all = sheet.monthKeys.map((_, i) => i);
+  const shown = all.filter(
+    (i) =>
+      (sheet.monthKeys[i] >= firstMonth && sheet.monthKeys[i] <= currentMonth) ||
+      sheet.rows.some((row) => row.months[i] !== 0),
+  );
+  return shown.length ? shown : all;
+}
+
+/** A category without a budget or any booking this year only takes up space. */
+export function isEmptyRow(row: YearSheetRow): boolean {
+  const isCategory = row.kind === "expense" || row.kind === "savings" || row.kind === "income";
+  return isCategory && row.budget === 0 && row.months.every((value) => value === 0);
 }
 
 /** Without these the totals would not match Home, which counts every booking. */

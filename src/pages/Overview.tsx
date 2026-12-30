@@ -201,7 +201,6 @@ export function OverviewPage({
           </div>
           <div className="stat-caption">
             Left over in {yearToDate.count} month{yearToDate.count === 1 ? "" : "s"}
-            {yearToDate.saved ? ` · ${formatEur(yearToDate.saved)} put aside` : ""}
             {savingsRate != null ? ` · you kept ${savingsRate}% of income` : ""}
           </div>
         </button>
