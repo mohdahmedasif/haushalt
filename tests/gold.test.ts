@@ -1,7 +1,9 @@
+import { tx } from "./helpers.ts";
+import { SEED_CATEGORIES } from "../src/data/categories.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { goldValue, purityShare } from "../src/lib/gold.ts";
-import { buildWorth } from "../src/lib/worth.ts";
+import { buildWorth, savingsPutAside } from "../src/lib/worth.ts";
 import type { GoldLot } from "../src/types.ts";
 
 function lot(pieces: { grams: number; purity: string }[], totalPaid: number): GoldLot {
@@ -49,4 +51,15 @@ test("worth uses the market price when known, else what was paid", () => {
   };
   assert.equal(buildWorth(base).total, 700);
   assert.equal(buildWorth({ ...base, goldPrice: { perGram: 100, asOf: "2026-01-15T00:00:00.000Z" } }).total, 999);
+});
+
+test("money that bought listed gold is not counted as savings too", () => {
+  const cats = SEED_CATEGORIES;
+  const bar = { ...lot([{ grams: 10, purity: "999" }], 700), purchasedAt: "2026-03-10" };
+  const buy = tx({ amount: -700, categoryId: "investment", valueDate: "2026-03-12" });
+  const fund = tx({ amount: -200, categoryId: "investment", valueDate: "2026-03-12" });
+  assert.equal(savingsPutAside([buy, fund], cats, [bar]), 200);
+  assert.equal(savingsPutAside([buy, { ...buy, id: "again" }], cats, [bar]), 700, "one bar covers one booking");
+  assert.equal(savingsPutAside([{ ...buy, valueDate: "2026-05-12" }], cats, [bar]), 700, "too far apart");
+  assert.equal(savingsPutAside([buy], cats), 700);
 });

@@ -1,3 +1,4 @@
+import { daysBetween } from "./dates";
 import { round2 } from "./money";
 import { goldTotals, goldValue } from "./gold";
 import { allLoanOrigins, buildLending, loanOriginStatus, originKind } from "./lending";
@@ -22,8 +23,25 @@ export interface Worth {
   parts: WorthPart[];
 }
 
-/** Net amount moved into Savings or Investment categories over all time (positive = put aside). */
-export function savingsPutAside(transactions: Transaction[], categories: Category[]): number {
+/** How far apart a gold purchase and its booking may be dated. */
+const GOLD_BOOKING_DAYS = 7;
+
+/**
+ * Net amount moved into Savings or Investment categories over all time (positive = put aside).
+ * Money that bought gold listed on the Gold page is left out: the gold itself is counted.
+ */
+export function savingsPutAside(transactions: Transaction[], categories: Category[], goldLots: GoldLot[] = []): number {
+  const unmatched = goldLots.filter((lot) => lot.totalPaid > 0 && lot.purchasedAt);
+  const boughtGold = (tx: Transaction, paid: number) => {
+    const day = tx.valueDate || tx.bookingDate;
+    if (tx.amount >= 0 || !day) return false;
+    const i = unmatched.findIndex(
+      (lot) =>
+        Math.abs(lot.totalPaid - paid) < 0.005 && Math.abs(daysBetween(lot.purchasedAt, day)) <= GOLD_BOOKING_DAYS,
+    );
+    if (i >= 0) unmatched.splice(i, 1);
+    return i >= 0;
+  };
   const savingsIds = new Set(categories.filter((c) => c.kind === "savings").map((c) => c.id));
   let total = 0;
   for (const tx of transactions) {
@@ -31,9 +49,9 @@ export function savingsPutAside(transactions: Transaction[], categories: Categor
     const sign = tx.amount < 0 ? -1 : 1;
     if (tx.splits.length) {
       for (const line of tx.splits) {
-        if (savingsIds.has(line.categoryId)) total += sign * Math.abs(line.amount);
+        if (savingsIds.has(line.categoryId) && !boughtGold(tx, Math.abs(line.amount))) total += sign * Math.abs(line.amount);
       }
-    } else if (tx.categoryId && savingsIds.has(tx.categoryId)) {
+    } else if (tx.categoryId && savingsIds.has(tx.categoryId) && !boughtGold(tx, Math.abs(tx.amount))) {
       total += tx.amount;
     }
   }
@@ -66,7 +84,7 @@ export function buildWorth({
     .filter((s) => !s.settled);
   const refundTotal = refunds.reduce((sum, s) => sum + s.outstanding, 0);
   const gold = goldTotals(goldLots);
-  const savings = savingsPutAside(transactions, categories);
+  const savings = savingsPutAside(transactions, categories, goldLots);
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
   const parts: WorthPart[] = [
