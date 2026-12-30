@@ -2089,25 +2089,47 @@ body,
   transform: translateY(-1px);
 }
 
-.home-month-lines {
+.home-hero .hero-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px;
+}
+
+.home-hero .stat-value.hero {
+  margin-top: 4px;
+  font-size: 34px;
+}
+
+/* The last line sits at the bottom, so the three cards end level. */
+.home-hero .stat-caption {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.home-hero-lines {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 16px;
-  margin-top: 10px;
+  gap: 4px;
+  margin-top: 8px;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-.home-month-lines > :nth-child(even) {
+.home-hero-lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.home-hero-lines > div > :last-child {
   color: var(--ink);
-  text-align: right;
 }
 
 .home-budget-bar {
-  height: 8px;
-  margin-top: 14px;
-  border-radius: 4px;
+  flex: none;
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 3px;
   background: var(--border);
   overflow: hidden;
 }

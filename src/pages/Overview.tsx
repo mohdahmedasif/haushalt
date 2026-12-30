@@ -68,7 +68,7 @@ export function OverviewPage({
       leftover: months.reduce((sum, m) => sum + m.leftover, 0),
       saved: months.reduce((sum, m) => sum + m.saved, 0),
       income: months.reduce((sum, m) => sum + m.income, 0),
-      count: months.length,
+      expense: months.reduce((sum, m) => sum + m.expense, 0),
     };
   }, [year, month, firstMonth, transactions, categories]);
   const savingsRate =
@@ -162,6 +162,15 @@ export function OverviewPage({
           <div className="stat-value hero">
             <Money value={forecast.availableUntilSalary ?? 0} />
           </div>
+          {forecast.bankBalance != null && (
+            <HeroLines
+              lines={[
+                ["In the bank", forecast.bankBalance],
+                ["Bills still to come", forecast.remainingOutflows],
+                ["Other money expected", (forecast.availableUntilSalary ?? 0) - forecast.bankBalance + forecast.remainingOutflows],
+              ]}
+            />
+          )}
           <div className="stat-caption">
             {forecast.nextSalaryDate
               ? `${forecast.daysUntilSalary} day${forecast.daysUntilSalary === 1 ? "" : "s"} left · next salary ${formatDay(forecast.nextSalaryDate)}`
@@ -177,18 +186,7 @@ export function OverviewPage({
           <div className="stat-value hero">
             <Money value={summary.leftover} />
           </div>
-          <div className="home-month-lines">
-            <span>Income</span>
-            <span>{formatEur(summary.income)}</span>
-            <span>Spent</span>
-            <span>{formatEur(summary.expense)}</span>
-            {summary.saved !== 0 && (
-              <>
-                <span>Saved</span>
-                <span>{formatEur(summary.saved)}</span>
-              </>
-            )}
-          </div>
+          <HeroLines lines={[["Income", summary.income], ["Spent", summary.expense], ["Saved", summary.saved]]} />
           {expenseCap > 0 && (
             <>
               <div className={`home-budget-bar${spentRatio > 1 ? " over" : ""}`}>
@@ -207,14 +205,12 @@ export function OverviewPage({
           className="hero-panel clickable"
           onClick={() => navigate(withMonth("/year", month))}
         >
-          <div className="stat-label">{year} so far</div>
+          <div className="stat-label">Left over in {year}</div>
           <div className="stat-value hero">
             <Money value={yearToDate.leftover} />
           </div>
-          <div className="stat-caption">
-            Left over in {yearToDate.count} month{yearToDate.count === 1 ? "" : "s"}
-            {savingsRate != null ? ` · you kept ${savingsRate}% of income` : ""}
-          </div>
+          <HeroLines lines={[["Income", yearToDate.income], ["Spent", yearToDate.expense], ["Saved", yearToDate.saved]]} />
+          {savingsRate != null && <div className="stat-caption">You kept {savingsRate}% of income</div>}
         </button>
       </div>
 
@@ -336,4 +332,20 @@ export function OverviewPage({
 
 function later(a: string, b: string): string {
   return a > b ? a : b;
+}
+
+/** The amounts behind a card's number. Lines at zero are left out. */
+function HeroLines({ lines }: { lines: [label: string, amount: number][] }) {
+  return (
+    <div className="home-hero-lines">
+      {lines
+        .filter(([, amount]) => Math.abs(amount) > 0.004)
+        .map(([label, amount]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <span>{formatEur(amount)}</span>
+          </div>
+        ))}
+    </div>
+  );
 }
