@@ -35,7 +35,7 @@ test("a split part in a savings category counts as saved", () => {
       valueDate: "2026-02-10",
       splits: [
         { id: "a", categoryId: "groceries", amount: 40 },
-        { id: "b", categoryId: "savings", amount: 60 },
+        { id: "b", categoryId: "investment", amount: 60 },
       ],
     }),
   ];
@@ -67,7 +67,7 @@ test("year sheet has expense, savings and income sections and nets savings out",
 test("pickers offer savings for both directions and hide dormant built-ins", () => {
   const outgoing = categoriesForAmount(cats, -10).map((c) => c.id);
   assert.ok(outgoing.includes("investment") && !outgoing.includes("salary"));
-  assert.ok(categoriesForAmount(cats, 10).some((c) => c.id === "savings"));
+  assert.ok(categoriesForAmount(cats, 10).some((c) => c.id === "investment"));
 
   const base = cats.find((c) => c.id === "travel")!;
   const custom: Category = { ...base, id: "pets", lastUsed: null };

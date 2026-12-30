@@ -27,6 +27,7 @@ function seedOldCategories() {
      VALUES (?, ?, 'expense', ?, '#000000', 1, 0, 1)`,
   );
   insert.run("heating", "Heating Bill", 40);
+  insert.run("internal", "Internal Transfer", 0);
   insert.run("radio", "Radio Tax", 20);
   insert.run("government", "Government Fee", 0);
   store.db.prepare("UPDATE categories SET budget = 60, name = 'Electricity Bill' WHERE id = 'electricity'").run();
@@ -48,6 +49,7 @@ test("merging moves bookings, split parts, rules and budgets, then never runs ag
   store.withProfile("merge-test", () => {
     seedOldCategories();
     addTx("whole", -30, "heating");
+    addTx("own", 80, "internal");
     addTx("both", -100, null, [
       { id: "a", categoryId: "electricity", amount: 70 },
       { id: "b", categoryId: "heating", amount: 30 },
@@ -75,6 +77,8 @@ test("merging moves bookings, split parts, rules and budgets, then never runs ag
     assert.equal(cats.find((c) => c.id === "to_cash")!.name, "Cash Withdrawal");
 
     assert.equal(store.getTransaction("whole")!.categoryId, "electricity");
+    const own = store.getTransaction("own")!;
+    assert.deepEqual([own.categoryId, own.excluded], ["ignore", true]);
     const both = store.getTransaction("both")!;
     assert.deepEqual([both.categoryId, both.splits], ["electricity", []]);
     const three = store.getTransaction("three")!;
@@ -125,11 +129,11 @@ test("an existing ledger gets the tax categories, and tax office bookings follow
       )?.categoryId;
     assert.deepEqual([guess(-200), guess(200)], ["income_tax", "tax_refund"]);
 
-    store.db.exec("UPDATE rules SET category_id = 'tax_return' WHERE id = 'r-tax-finanzamt'");
+    store.db.exec("UPDATE rules SET category_id = 'other_income' WHERE id = 'r-tax-finanzamt'");
     store.db.exec("DELETE FROM rules WHERE id = 'r-tax-out-finanzamt'");
     store.ensureSeedCategories();
     const rules = store.listRules();
-    assert.equal(rules.find((r) => r.id === "r-tax-finanzamt")!.categoryId, "tax_return", "a later change is kept");
+    assert.equal(rules.find((r) => r.id === "r-tax-finanzamt")!.categoryId, "other_income", "a later change is kept");
     assert.ok(!rules.some((r) => r.id === "r-tax-out-finanzamt"), "a deleted rule stays deleted");
   });
 });

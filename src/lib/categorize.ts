@@ -90,7 +90,7 @@ export function suggestCategory(
 
   if (person?.role === "self") {
     return {
-      categoryId: "internal",
+      categoryId: "ignore",
       personId: person.id,
       loanDirection: null,
       spreadMonths: 1,
@@ -301,13 +301,12 @@ function fieldValue(
 const INCOME_CATEGORIES = new Set([
   "salary",
   "tax_refund",
-  "tax_return",
   "reimbursement",
   "other_income",
   "loan_in",
 ]);
 
-const TRANSFER_CATEGORIES = new Set(["internal", "to_cash", "from_cash", "loan_out", "loan_in", "ignore"]);
+const TRANSFER_CATEGORIES = new Set(["to_cash", "from_cash", "loan_out", "loan_in", "ignore"]);
 
 function ruleFitsAmount(categoryId: string, amount: number): boolean {
   if (TRANSFER_CATEGORIES.has(categoryId)) return true;
@@ -324,7 +323,6 @@ export function learnRuleFrom(
   if (
     tx.categoryId === "loan_out" ||
     tx.categoryId === "loan_in" ||
-    tx.categoryId === "internal" ||
     tx.categoryId === "to_cash" ||
     tx.categoryId === "from_cash" ||
     tx.categoryId === "ignore"

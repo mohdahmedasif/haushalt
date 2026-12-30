@@ -56,7 +56,6 @@ export interface InsightsReport {
     spentYtd: number;
     vsPace: number;
     vsYearBudget: number;
-    savingsYtd: number;
     months: { month: string; spent: number; budget: number }[];
     booked: InsightLine[];
     possibleTradeRepublic: InsightLine[];
@@ -93,7 +92,6 @@ export function buildInsights(
 
   const bookedInvest = inYear.filter((tx) => categoryHits(tx, "investment") && tx.amount < 0);
   const spentYtd = round2(sumAbs(bookedInvest));
-  const savingsYtd = round2(sumAbs(inYear.filter((tx) => categoryHits(tx, "savings") && tx.amount < 0)));
 
   const months = Array.from({ length: 12 }, (_, i) => {
     const month = `${year}-${String(i + 1).padStart(2, "0")}`;
@@ -142,7 +140,6 @@ export function buildInsights(
       spentYtd,
       vsPace: round2(spentYtd - paceTarget),
       vsYearBudget: round2(spentYtd - yearBudget),
-      savingsYtd,
       months,
       booked: bookedInvest.map((tx) => toLine(tx)),
       possibleTradeRepublic,
@@ -175,7 +172,7 @@ function isTaxfix(tx: Transaction): boolean {
 
 function isFinanzamtRefund(tx: Transaction): boolean {
   if (tx.amount <= 0) return false;
-  if (tx.categoryId === "tax_refund" || tx.categoryId === "tax_return") return true;
+  if (tx.categoryId === "tax_refund") return true;
   const blob = `${tx.counterparty} ${tx.purpose} ${tx.bookingText}`;
   return /finanz(amt|kasse)/i.test(blob) || /EST[- ]?VERANL/i.test(blob);
 }
