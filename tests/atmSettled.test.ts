@@ -42,16 +42,16 @@ test("a settled ATM withdrawal replaces its pending line instead of counting twi
       valueDate: "",
       categoryId: "to_cash",
       counterparty: "GA NR0000",
-      purpose: "10.03/20.05UHR",
+      purpose: "10.03/08.15UHR",
       info: "Umsatz vorgemerkt",
     });
     store.insertTransaction(pending);
     store.syncWalletForBankTransfer(pending);
 
-    assert.equal(store.findImportMatch(settled("2026-03-10T20:06 Debitk.0"))?.kind, undefined, "another minute");
-    assert.equal(store.findImportMatch(settled("2026-03-10T20:05 Debitk.0", -400))?.kind, undefined, "another amount");
+    assert.equal(store.findImportMatch(settled("2026-03-10T08:16 Debitk.0"))?.kind, undefined, "another minute");
+    assert.equal(store.findImportMatch(settled("2026-03-10T08:15 Debitk.0", -400))?.kind, undefined, "another amount");
 
-    const row = settled("2026-03-10T20:05 Debitk.0");
+    const row = settled("2026-03-10T08:15 Debitk.0");
     const match = store.findImportMatch(row);
     assert.deepEqual([match?.kind, match?.tx.id], ["atm", "pending"]);
     store.adoptImportedDetails("pending", row);

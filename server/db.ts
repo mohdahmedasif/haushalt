@@ -1290,7 +1290,7 @@ function isPending(info: string): boolean {
   return /vorgemerkt/i.test(info);
 }
 
-/** Day and minute of a card or ATM booking: "17.12/20.05UHR" and "2026-12-17T20:05" both give "12-17 20:05". */
+/** Day and minute of a card or ATM booking: "02.01/08.15UHR" and "2026-01-02T08:15" both give "01-02 08:15". */
 function cardMinute(purpose: string): string | null {
   const settled = purpose.match(/\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if (settled) return `${settled[1]}-${settled[2]} ${settled[3]}:${settled[4]}`;
