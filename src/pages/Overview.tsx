@@ -173,22 +173,34 @@ export function OverviewPage({
           className="hero-panel clickable home-month"
           onClick={() => navigate(withMonth("/budgets", month))}
         >
-          <div className="stat-label">{today === month ? "This month so far" : formatMonth(month)}</div>
+          <div className="stat-label">Left over {today === month ? "this month" : `in ${formatMonth(month)}`}</div>
           <div className="stat-value hero">
             <Money value={summary.leftover} />
           </div>
-          {expenseCap > 0 && (
-            <div className={`home-budget-bar${spentRatio > 1 ? " over" : ""}`}>
-              <span style={{ width: `${Math.min(100, Math.round(spentRatio * 100))}%` }} />
-            </div>
-          )}
-          <div className="stat-caption">
-            {expenseCap > 0
-              ? `Spent ${formatEur(summary.expense)} of ${formatEur(expenseCap)} budget`
-              : `Spent ${formatEur(summary.expense)}`}
-            {` · in ${formatEur(summary.income)}`}
-            {summary.saved ? ` · saved ${formatEur(summary.saved)}` : ""}
+          <div className="home-month-lines">
+            <span>Income</span>
+            <span>{formatEur(summary.income)}</span>
+            <span>Spent</span>
+            <span>{formatEur(summary.expense)}</span>
+            {summary.saved !== 0 && (
+              <>
+                <span>Saved</span>
+                <span>{formatEur(summary.saved)}</span>
+              </>
+            )}
           </div>
+          {expenseCap > 0 && (
+            <>
+              <div className={`home-budget-bar${spentRatio > 1 ? " over" : ""}`}>
+                <span style={{ width: `${Math.min(100, Math.round(spentRatio * 100))}%` }} />
+              </div>
+              <div className="stat-caption">
+                {summary.expense > expenseCap
+                  ? `${formatEur(summary.expense - expenseCap)} over budget`
+                  : `${formatEur(expenseCap - summary.expense)} of the budget left`}
+              </div>
+            </>
+          )}
         </button>
         <button
           type="button"

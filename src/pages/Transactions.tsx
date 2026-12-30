@@ -111,7 +111,7 @@ export function TransactionsPage({
   const [search, setSearch] = useState(params.get("q") ?? "");
   const [amountMinText, setAmountMinText] = useState(params.get("amin") ?? "");
   const [amountMaxText, setAmountMaxText] = useState(params.get("amax") ?? "");
-  const [hideExcluded, setHideExcluded] = useState(false);
+  const [hideIgnored, setHideIgnored] = useState(false);
   const [openId, setOpenIdState] = useState<string | null>(params.get("open"));
   function setOpenId(id: string | null) {
     setOpenIdState(id);
@@ -162,7 +162,7 @@ export function TransactionsPage({
       : monthRows;
     return base
       .filter((tx) => {
-        if (hideExcluded && tx.excluded) return false;
+        if (hideIgnored && tx.categoryId === "ignore" && !tx.splits.length) return false;
         if (mode === "uncat" && (tx.categoryId || tx.splits.length)) return false;
         if (mode === "in" && tx.amount <= 0) return false;
         if (mode === "out" && tx.amount >= 0) return false;
@@ -182,7 +182,7 @@ export function TransactionsPage({
         if (da !== 0) return da;
         return b.id.localeCompare(a.id);
       });
-  }, [monthRows, hideExcluded, mode, categoryFilter, search, amountMin, amountMax, transactions, people]);
+  }, [monthRows, hideIgnored, mode, categoryFilter, search, amountMin, amountMax, transactions, people]);
 
   const open = rows.find((tx) => tx.id === openId) ?? transactions.find((tx) => tx.id === openId) ?? null;
   const uncatCount = monthRows.filter((tx) => !tx.categoryId && tx.splits.length === 0 && !tx.excluded).length;
@@ -278,9 +278,9 @@ export function TransactionsPage({
             style={{ minWidth: 180 }}
             options={categoryOptions(categories)}
           />
-          <label className="tx-hide-excluded">
-            <Switch size="small" checked={hideExcluded} onChange={setHideExcluded} />
-            Hide excluded
+          <label className="tx-hide-ignored">
+            <Switch size="small" checked={hideIgnored} onChange={setHideIgnored} />
+            Hide ignored
           </label>
         </div>
         <Table
@@ -540,7 +540,6 @@ function TxFlags({
   if (tx.splits.length) flags.push({ label: `Split · ${tx.splits.length}` });
   if (tx.spreadMonths > 1) flags.push({ label: `Spread ${tx.spreadMonths} mo` });
   if (tx.notes) flags.push({ label: "Note" });
-  if (tx.excluded) flags.push({ label: "Excluded" });
   if (tx.source === "cash") flags.push({ label: "Cash" });
   if (tx.source === "old") flags.push({ label: "Earlier loan" });
   if (!flags.length) return null;
@@ -690,11 +689,6 @@ function BookingDetail({
 
       {!oldLoan && <section className="booking-panel">
         <label className="booking-label">Options</label>
-        <div className="booking-row">
-          <span>Exclude from budget</span>
-          <Switch checked={tx.excluded} onChange={(checked) => void onPatch(tx.id, { excluded: checked })} />
-        </div>
-
         <div className="booking-row booking-spread">
           <span>Spread over</span>
           <div className="booking-spread-control">

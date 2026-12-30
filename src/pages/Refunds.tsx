@@ -55,7 +55,7 @@ export function RefundsPage({ month, transactions }: { month: string; transactio
         title="Expected refunds"
         padded={false}
         extra={
-          <label className="tx-hide-excluded">
+          <label className="tx-hide-ignored">
             <Switch size="small" checked={showRefunds} onChange={setShowRefunds} />
             Show closed
           </label>

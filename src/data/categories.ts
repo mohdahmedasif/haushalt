@@ -71,3 +71,11 @@ export const SEED_CATEGORIES: Category[] = [
   { id: "loan_in", name: "Paid back", kind: "transfer", budget: 0, color: "#2f855a", sort: 30, excludeFromBudget: true, showInReport: false },
   { id: "ignore", name: "Ignore", kind: "transfer", budget: 0, color: "#cbd5e0", sort: 40, excludeFromBudget: true, showInReport: false },
 ];
+
+/** Bookings in these categories never count as income or spending. */
+export const LEFT_OUT_CATEGORIES = ["ignore", "to_cash", "from_cash", "internal"];
+
+/** Only the category decides. A split booking counts line by line. */
+export function isLeftOut(tx: { categoryId: string | null; splits: unknown[] }): boolean {
+  return tx.splits.length === 0 && tx.categoryId !== null && LEFT_OUT_CATEGORIES.includes(tx.categoryId);
+}

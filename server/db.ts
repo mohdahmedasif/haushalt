@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { MERGED_CATEGORIES, RENAMED_CATEGORIES, SEED_CATEGORIES } from "../src/data/categories.ts";
+import { LEFT_OUT_CATEGORIES, MERGED_CATEGORIES, RENAMED_CATEGORIES, SEED_CATEGORIES } from "../src/data/categories.ts";
 import { SEED_PEOPLE } from "../src/data/people.ts";
 import { SEED_RULES } from "../src/data/rules.ts";
 import { accountFeeMonth, feeSpreadStart, matchPerson, spreadMonthsForCategory } from "../src/lib/categorize.ts";
@@ -279,6 +279,24 @@ function renameBuiltInCategories(): void {
   for (const { id, from, to } of RENAMED_CATEGORIES) rename.run(to, id, from);
 }
 
+/** Brings the stored flag in line with the category, for changes made directly in SQL. */
+function syncLeftOut(): void {
+  const list = LEFT_OUT_CATEGORIES.map((id) => `'${id}'`).join(", ");
+  db.exec(`UPDATE transactions
+    SET excluded = CASE WHEN splits = '[]' AND category_id IN (${list}) THEN 1 ELSE 0 END`);
+}
+
+/** "Exclude from budget" was a switch of its own; those bookings are now in Ignore. */
+function migrateExcludedToIgnore(): void {
+  const list = LEFT_OUT_CATEGORIES.map((id) => `'${id}'`).join(", ");
+  db.exec(`UPDATE transactions
+    SET category_id = 'ignore', reimburse_amount = 0, loan_links = '[]',
+        loan_origin_id = NULL, loan_direction = NULL, loan_person_id = NULL
+    WHERE excluded = 1 AND splits = '[]' AND source <> 'old'
+      AND (category_id IS NULL OR category_id NOT IN (${list}))`);
+  syncLeftOut();
+}
+
 /** Investments and savings were expenses; they now have their own kind. */
 function migrateSavingsKind(): void {
   db.exec(`UPDATE categories SET kind = 'savings' WHERE id IN ('investment', 'savings') AND kind = 'expense'`);
@@ -390,6 +408,7 @@ export function ensureSeedCategories(): void {
   migrateZakatToDonation();
   removeCashUnclassified();
   migrateSavingsKind();
+  migrateExcludedToIgnore();
   migrateMergedCategories();
   renameBuiltInCategories();
   if (addedShowInReport) backfillShowInReport();
@@ -1222,6 +1241,7 @@ function reassignCategory(fromId: string, toId: string): void {
   }
   db.prepare("UPDATE cash_movements SET category_id = ? WHERE category_id = ?").run(toId, fromId);
   db.prepare("UPDATE rules SET category_id = ? WHERE category_id = ?").run(toId, fromId);
+  syncLeftOut();
 }
 
 function parseLinks(raw: unknown): LoanLink[] {

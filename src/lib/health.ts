@@ -103,7 +103,7 @@ export function findLedgerIssues(ledger: Transaction[], people: Person[]): Ledge
       date: day(tx),
       amount: tx.amount,
       label: tx.counterparty || tx.bookingText || "Booking",
-      detail: "Excluded, but still marked as money coming back",
+      detail: "Ignored, but still marked as money coming back",
       fix: { reimburseAmount: 0 },
     });
   }

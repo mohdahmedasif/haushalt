@@ -588,11 +588,6 @@ app.post("/api/v1/rules/apply", (_req, res) => {
       loanOriginId: suggestion.loanOriginId ?? null,
       spreadMonths: suggestion.spreadMonths,
       spreadStart: suggestion.spreadMonths > 1 ? feeSpreadStart(tx.purpose, tx.spreadStart || tx.month) : null,
-      excluded:
-        suggestion.categoryId === "ignore" ||
-        suggestion.categoryId === "to_cash" ||
-        suggestion.categoryId === "from_cash" ||
-        suggestion.categoryId === "internal",
     });
     const updated = getTransaction(tx.id);
     if (updated) syncWalletForBankTransfer(updated);
@@ -627,7 +622,6 @@ app.patch("/api/v1/transactions/:id", (req, res) => {
     "splits",
     "spreadMonths",
     "spreadStart",
-    "excluded",
     "notes",
     "loanPersonId",
     "loanDirection",
@@ -647,7 +641,7 @@ app.patch("/api/v1/transactions/:id", (req, res) => {
   }
   // An old loan stays a loan: only what is owed, by whom, and notes can change.
   if (current.source === "old") {
-    for (const key of ["categoryId", "splits", "excluded", "month", "spreadMonths", "spreadStart"] as const) delete patch[key];
+    for (const key of ["categoryId", "splits", "month", "spreadMonths", "spreadStart"] as const) delete patch[key];
   }
   if ("reimburseAmount" in patch) {
     const value = Number(patch.reimburseAmount);
@@ -656,10 +650,6 @@ app.patch("/api/v1/transactions/:id", (req, res) => {
       return;
     }
     patch.reimburseAmount = Math.min(round2(value), Math.abs(current.amount));
-  }
-  if ("categoryId" in patch && patch.categoryId) {
-    const transferExclude = new Set(["ignore", "to_cash", "from_cash", "internal"]);
-    if (transferExclude.has(patch.categoryId) && !("excluded" in patch)) patch.excluded = true;
   }
   applyLoanSemantics(current, patch);
   const updated = updateTransaction(req.params.id, patch);
@@ -1267,10 +1257,6 @@ function commitImport(fileName: string, preview: ImportPreviewRow[], includeSoft
       const basis = settings.monthBasis === "bookingDate" ? item.row.bookingDate : item.row.valueDate;
       const rawMonth = monthKey(basis || item.row.bookingDate);
       const month = accountFeeMonth(item.row.valueDate || basis, item.row.bookingText) ?? rawMonth;
-      const excluded =
-        suggestion?.categoryId === "ignore" ||
-        suggestion?.categoryId === "to_cash" ||
-        suggestion?.categoryId === "from_cash";
       const tx: Transaction = normalizeReimburse({
         id: crypto.randomUUID(),
         fingerprint: item.row.fingerprint,
@@ -1294,7 +1280,7 @@ function commitImport(fileName: string, preview: ImportPreviewRow[], includeSoft
         spreadMonths: suggestion?.spreadMonths ?? 1,
         spreadStart:
           suggestion && suggestion.spreadMonths > 1 ? feeSpreadStart(item.row.purpose, month) : null,
-        excluded,
+        excluded: false,
         notes: suggestion?.reason ?? "",
         loanPersonId: suggestion?.personId ?? null,
         loanDirection: suggestion?.loanDirection ?? null,

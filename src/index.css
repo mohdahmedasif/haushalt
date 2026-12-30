@@ -940,7 +940,7 @@ body,
   font-size: 12px;
 }
 
-.tx-hide-excluded {
+.tx-hide-ignored {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2087,6 +2087,21 @@ body,
 .hero-panel.clickable:hover {
   border-color: var(--border-strong);
   transform: translateY(-1px);
+}
+
+.home-month-lines {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-month-lines > :nth-child(even) {
+  color: var(--ink);
+  text-align: right;
 }
 
 .home-budget-bar {

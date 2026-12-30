@@ -1,3 +1,4 @@
+import { isLeftOut } from "../data/categories";
 import { round2 } from "./money";
 import type { LoanLink, Person, Transaction } from "../types";
 
@@ -45,7 +46,8 @@ export function originKind(tx: Transaction): OriginKind {
 }
 
 /** Keeps reimburseAmount / loanDirection consistent with amount, category and links. */
-export function normalizeReimburse<T extends Transaction>(tx: T): T {
+export function normalizeReimburse<T extends Transaction>(input: T): T {
+  const tx = { ...input, excluded: isLeftOut(input) };
   if (tx.amount >= 0) {
     const loanLinks = cleanLinks(paybackLinks(tx), tx.amount);
     return {
